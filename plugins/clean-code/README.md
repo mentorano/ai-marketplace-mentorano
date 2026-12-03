@@ -312,7 +312,7 @@ where each rule comes from.
 | No hidden side effects | Clean Code ch. 3 "Have No Side Effects", "Command Query Separation" (Meyer) |
 | No duplication within a shared responsibility; evaluate cross-context sharing | Clean Code ch. 3 DRY, ch. 12 "No Duplication", ch. 17 G5; Clean Architecture ch. 16 and `architecture.md` Phase 4 distinguish independently changing concepts. Fundamentals of Software Architecture 2e ch. 7, 20 and 27 add the ownership, volatility and coupling trade-offs; the main skill now makes that boundary explicit |
 | Errors are types | Clean Code ch. 7 "Use Exceptions Rather Than Return Codes", "Don't Return Null" |
-| Comments explain why; what only for code you cannot rename | Clean Code ch. 4 "Good Comments", "Bad Comments"; blog "Necessary Comments" (2017) |
+| Comments explain why; what only for code you cannot rename; no IDs, names or dates | Clean Code ch. 4 "Good Comments", "Bad Comments", "Journal Comments", "Attributions and Bylines"; blog "Necessary Comments" (2017) |
 | Dead code is deleted | Clean Code ch. 4 "Commented-Out Code"; ch. 17 C5, F4, G9 |
 | Tests are code, one behaviour | Clean Code ch. 9 "Single Concept per Test"; sentence names: Dan North, "Introducing BDD"; no logic in tests: Meszaros, "Conditional Test Logic"; real dependencies: blog "When to Mock" (2014) |
 | Reading the numbers | Clean Code ch. 3 "Argument Objects", "Switch Statements", "Blocks and Indenting"; ch. 17 G23; guard clauses: Fowler, "Replace Nested Conditional with Guard Clauses" |

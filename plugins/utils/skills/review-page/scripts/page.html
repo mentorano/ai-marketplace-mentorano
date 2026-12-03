@@ -33,27 +33,41 @@ button.ok{border-color:var(--ok);color:var(--ok)}button.chg{border-color:var(--c
 .said li{border-left:3px solid var(--line);padding:2px 8px;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .said li.v-ok{border-color:var(--ok)}.said li.v-chg{border-color:var(--chg)}.said li.v-q{border-color:var(--q)}
 .said .meta{color:var(--mut);font-size:13px}
+.steps{margin:6px 0;padding-left:24px}
+#count{font-weight:600;margin:4px 0}
+#filter button{min-height:36px;padding:4px 12px;font-weight:400}#filter button[aria-pressed="true"]{font-weight:700;border-color:var(--fg)}
 #msg{font-size:14px;color:var(--mut)}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:9;padding:8px;cursor:zoom-out}
 #lb.on{display:flex}#lb img{max-width:100%;max-height:100%;object-fit:contain}
 @media (max-height:430px){.wrap{padding:8px 12px}h1{font-size:19px}section{padding:12px}}
 </style></head>
-<body><div class="wrap">
+<body data-mode="{{MODE}}" data-verdicts="{{VERDICTS}}"><div class="wrap">
 <header><h1>{{TITLE}}</h1>
 <div class="btns"><button id="dl" type="button">Download all comments (.md)</button></div></header>
 {{INTRO}}
-<p id="msg">Comments are kept locally (comments.jsonl) and the session reads them when you say "done". Click a picture for full size. "ok" here means "looks right", not permission for a merge, a push or any other action.</p>
+<p id="msg">{{MESSAGE}}</p>
+{{TOOLS}}
 <nav id="nav"></nav>
 {{SECTIONS}}
 </div>
 <div id="lb"><img alt=""></div>
 <script>
 const SECS = [...document.querySelectorAll("section[id]")];
-const VERDICTS = [["ok", "ok"], ["change", "chg"], ["question", "q"]];
-const CLS = Object.fromEntries(VERDICTS);
-let all = [];
+const ACCEPT = document.body.dataset.mode === "accept";
+const VERDICTS = JSON.parse(document.body.dataset.verdicts); // [word, CSS class, needs a text]
+const CLS = Object.fromEntries(VERDICTS.map(([v, c]) => [v, c]));
+const NEEDS_TEXT = Object.fromEntries(VERDICTS.map(([v, , n]) => [v, n]));
+const NOT_TESTED = "Not tested";
+const PARTIAL = "History not loaded — the counter is incomplete";
+let all = [], filter = "", historyOk = false;
+let warnedId = null; // the comment the "only in the page" message is about
+let asked = 0, shown = 0; // an answer older than the view (an applied GET, a sent comment) is dropped
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const msg = t => { document.getElementById("msg").textContent = t; };
+const msg = t => { document.getElementById("msg").textContent = t; warnedId = null; };
+const NO_LINK = "No connection to the server — comments will not be saved; use \"Download all comments (.md)\".";
+// randomUUID needs a secure context, which a page opened by its LAN address is not
+const newCommentId = () => crypto.randomUUID ? crypto.randomUUID()
+  : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
 for (const s of SECS) {
   const box = document.createElement("div"); box.className = "box";
   box.innerHTML = `<textarea placeholder="Comment on ${esc(s.id)}…" aria-label="Comment on ${esc(s.id)}"></textarea>
@@ -61,41 +75,86 @@ for (const s of SECS) {
   s.appendChild(box);
   box.querySelectorAll("button").forEach(b => b.addEventListener("click", () => send(s.id, b.dataset.v, box.querySelector("textarea"))));
 }
+// a reload may have shown the row before its answer came; rows without an ID are never merged
+const addSent = row => { if (!row.comment_id || !all.some(c => c.comment_id === row.comment_id)) all.push(row); };
 async function send(id, verdict, ta) {
   const text = ta.value.trim();
   await loaded; // the first GET must not overwrite a comment sent before it returned
-  if (verdict !== "ok" && !text) { msg(`${id}: write what to change or what you ask, then press "${verdict}".`); ta.focus(); return; }
+  if (NEEDS_TEXT[verdict] && !text) { msg(`${id}: write ${ACCEPT ? "what the problem is" : "what to change"} or what you ask, then press "${verdict}".`); ta.focus(); return; }
+  const comment_id = newCommentId(), at = Date.now();
   try {
-    const r = await fetch("/comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, verdict, text }) });
+    const r = await fetch("/comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, verdict, text, comment_id }) });
     if (r.status === 400 || r.status === 413) { // refused: the text stays in the box to fix
       const why = await r.json().then(j => j.error, () => r.status);
       msg(`${id}: the server refused the comment (${why}); the text is still in the box${r.status === 413 ? " — shorten it and try again" : ""}.`); ta.focus(); return;
     }
     if (!r.ok) throw Error(r.status);
-    all.push(await r.json()); ta.value = ""; render(); msg(`Saved: ${id} — ${verdict}`);
+    const row = await r.json(); shown = ++asked; // a GET started before this POST lacks the row
+    addSent(row);
+    ta.value = ""; render(); msg(`Saved: ${id} — ${verdict}`);
   } catch (e) {
-    all.push({ ts: new Date().toLocaleString("en"), id, verdict, text, local: true }); render();
-    msg(`The server did not answer (${e.message}) — the comment is only in the page; download the .md file.`);
+    all.push({ ts: new Date(at).toLocaleString("en"), id, verdict, text, comment_id, at, local: true }); render();
+    msg(`The server did not answer (${e.message}) — the comment is only in the page; download the .md file.`); warnedId = comment_id;
   }
+}
+const saidItem = c => `<li class="v-${CLS[c.verdict] || "x"}"><span class="meta">${esc(c.ts)} · <b>${esc(c.verdict)}</b>${c.local ? " · only here" : ""}</span>${c.text ? "\n" + esc(c.text) : ""}</li>`;
+const navLink = (s, last) => `<a href="#${encodeURIComponent(s.id)}">${esc(s.id)} <span class="st">${last ? esc(last.verdict) : ACCEPT ? NOT_TESTED : "—"}</span></a>`;
+function renderCount(counts) {
+  const count = document.getElementById("count");
+  if (!count) return;
+  count.textContent = (historyOk ? "" : PARTIAL + ": ") + Object.entries(counts).map(([v, n]) => `${v[0].toUpperCase()}${v.slice(1)} ${n}`).join(" · ");
 }
 function render() {
   const nav = document.getElementById("nav"); nav.innerHTML = "";
+  const counts = Object.fromEntries([...VERDICTS.map(([v]) => [v, 0]), [NOT_TESTED, 0]]);
   for (const s of SECS) {
     const mine = all.filter(c => c.id === s.id), last = mine[mine.length - 1];
-    s.querySelector(".said").innerHTML = mine.map(c => `<li class="v-${CLS[c.verdict] || "x"}"><span class="meta">${esc(c.ts)} · <b>${esc(c.verdict)}</b>${c.local ? " · only here" : ""}</span>${c.text ? "\n" + esc(c.text) : ""}</li>`).join("");
-    nav.insertAdjacentHTML("beforeend", `<a href="#${encodeURIComponent(s.id)}">${esc(s.id)} <span class="st">${last ? esc(last.verdict) : "—"}</span></a>`);
+    const state = last ? last.verdict : NOT_TESTED;
+    if (state in counts) counts[state]++;
+    s.querySelector(".said").innerHTML = mine.map(saidItem).join("");
+    s.hidden = Boolean(filter) && state !== filter;
+    if (!s.hidden) nav.insertAdjacentHTML("beforeend", navLink(s, last));
   }
+  renderCount(counts);
 }
+document.querySelectorAll("#filter button").forEach(b => b.addEventListener("click", () => {
+  filter = b.dataset.f;
+  document.querySelectorAll("#filter button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+}));
 async function load() {
-  try { const r = await fetch("/comments", { cache: "no-store" }); if (!r.ok) throw Error(r.status); all = await r.json(); }
-  catch { msg("No connection to the server — comments will not be saved; use \"Download all comments (.md)\"."); }
+  const mine = ++asked;
+  try {
+    const r = await fetch("/comments", { cache: "no-store" }); if (!r.ok) throw Error(r.status);
+    const rows = await r.json();
+    if (mine < shown) return;
+    shown = mine; all = withLocal(rows); historyOk = true;
+    if (document.getElementById("msg").textContent === NO_LINK || rows.some(r => warnedId && r.comment_id === warnedId)) msg("");
+  } catch {
+    if (mine < shown) return;
+    msg(NO_LINK);
+  }
   render();
 }
-document.getElementById("dl").addEventListener("click", () => {
-  let md = `# ${document.title}: comments\n\n`;
+// a server time has no fraction of a second, so it counts as the end of its second; a row without a time is oldest
+const when = c => c.local ? c.at : (Date.parse(c.ts) + 999 || -Infinity);
+// A comment kept only here goes once the server shows its comment_id (written, but the answer was lost); until then
+// it stands among the server rows by the time it was made.
+function withLocal(rows) {
+  const onServer = new Set(rows.map(r => r.comment_id).filter(Boolean)), merged = [...rows];
+  for (const c of all.filter(c => c.local && !onServer.has(c.comment_id))) {
+    const later = merged.findIndex(r => when(r) > c.at);
+    merged.splice(later < 0 ? merged.length : later, 0, c);
+  }
+  return merged;
+}
+document.getElementById("dl").addEventListener("click", async () => {
+  await loaded; // an export before the first GET returned would miss the saved comments
+  if (ACCEPT) await load(); // others may have commented since: export the latest history
+  let md = `# ${document.title}: comments\n\n` + (ACCEPT && !historyOk ? `${PARTIAL}.\n\n` : "");
   for (const s of SECS) {
     const mine = all.filter(c => c.id === s.id);
-    md += `## ${s.id} — ${s.dataset.title}\n\n` + (mine.length ? mine.map(c => `- ${c.ts} · **${c.verdict}**${c.text ? ": " + c.text.replace(/\n/g, "\n  ") : ""}`).join("\n") : "- (none)") + "\n\n";
+    md += `## ${s.id} — ${s.dataset.title}\n\n` + (mine.length ? mine.map(c => `- ${c.ts} · **${c.verdict}**${c.text ? ": " + c.text.replace(/\n/g, "\n  ") : ""}`).join("\n") : (ACCEPT ? `- ${NOT_TESTED}` : "- (none)")) + "\n\n";
   }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" })); a.download = "review-comments.md"; a.click();
 });
@@ -104,5 +163,6 @@ document.querySelectorAll("figure img").forEach(i => i.addEventListener("click",
 lb.addEventListener("click", () => lb.classList.remove("on"));
 addEventListener("keydown", e => { if (e.key === "Escape") lb.classList.remove("on"); });
 const loaded = load();
+if (ACCEPT) document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(); });
 </script>
 </body></html>

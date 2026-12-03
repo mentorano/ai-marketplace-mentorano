@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
 """Tests for the owner review page (utils:review-page): plugins/utils/skills/review-page/scripts/.
 
-build.py turns sections.json into index.html, serve.py keeps the owner's comments in
-comments.jsonl, comments.py prints them for the triage. The server runs on a free 127.0.0.1
-port in a thread, in a temp folder; no network beyond 127.0.0.1.
+build.py turns sections.json into index.html, comments.py prints the owner's comments for the
+triage, SKILL.md says when a session starts a page. The shared fixtures live here too; the
+server is in test_review_page_server.py, the page in a browser in test_review_page_ui.py.
 
 Run:  python3 tests/test_review_page.py
 """
 from __future__ import annotations
 
-import http.client
+import html
 import importlib.util
 import json
 import re
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
 from pathlib import Path
 
@@ -55,6 +54,29 @@ def sections() -> dict:
     }
 
 
+def accept_sections() -> dict:
+    return {
+        "title": "Acceptance — TEST",
+        "mode": "accept",
+        "sections": [
+            {"id": "PR1", "title": "The login", "steps": ["Open <b>admin</b>", "Press \"Log in\""],
+             "links": [{"href": "https://test.example.org/admin", "label": "TEST"}],
+             "shots": [{"src": "PR1/login-390x844.png", "caption": "phone"}]},
+            {"id": "PR2", "title": "The rating", "text": "New deadline."},
+            {"id": "PR3", "title": "The ban"},
+        ],
+    }
+
+
+REVIEW_VERDICTS = [["ok", "ok", False], ["change", "chg", True], ["question", "q", True]]
+ACCEPT_VERDICTS = [["Works", "ok", False], ["Problem", "chg", True], ["question", "q", True]]
+
+
+def page_verdicts(page: str) -> list:
+    match = re.search(r'data-verdicts="([^"]*)"', page)
+    return json.loads(html.unescape(match.group(1))) if match else None
+
+
 class Folder(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -69,6 +91,13 @@ class Folder(unittest.TestCase):
     def write(self, data) -> None:
         (self.dir / "sections.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
+    def write_accept(self, data=None) -> None:
+        (self.dir / "PR1").mkdir(exist_ok=True)
+        (self.dir / "PR1" / "login-390x844.png").write_bytes(PNG)
+        self.write(data or accept_sections())
+
+    def page(self) -> str:
+        return (self.dir / "index.html").read_text(encoding="utf-8")
 
 class BuildTest(Folder):
     def test_builds_an_escaped_page_with_every_section(self):
@@ -90,13 +119,70 @@ class BuildTest(Folder):
         self.assertIn("<pre>- old\n+ new</pre>", page)
         self.assertIn("<title>Review — the dialogs</title>", page)
 
-    def test_the_page_offers_the_three_verdicts_and_no_yes_no(self):
+    def test_a_page_without_mode_is_a_review_page(self):
         build.build(self.dir)
-        page = (self.dir / "index.html").read_text(encoding="utf-8")
-        self.assertIn('[["ok", "ok"], ["change", "chg"], ["question", "q"]]', page)
+        page = self.page()
+        self.assertEqual(page_verdicts(page), REVIEW_VERDICTS)
+        self.assertIn('data-mode="review"', page)
         self.assertNotIn('"yes"', page)
         self.assertIn("prefers-color-scheme:dark", page)
         self.assertIn("Download all comments (.md)", page)
+        self.assertIn("&quot;ok&quot; here means &quot;looks right&quot;, not permission for a merge, a push or any other action.", page)
+        # review mode has no counter and no filter
+        self.assertNotIn('id="count"', page)
+        self.assertNotIn('id="filter"', page)
+
+    def test_an_accept_page_has_its_verdicts_steps_counter_and_filter(self):
+        self.write_accept()
+        code, text = build.build(self.dir)
+        self.assertEqual(code, 0, text)
+        page = self.page()
+        self.assertEqual(page_verdicts(page), ACCEPT_VERDICTS)
+        self.assertIn('data-mode="accept"', page)
+        self.assertIn('<ol class="steps"><li>Open &lt;b&gt;admin&lt;/b&gt;</li><li>Press &quot;Log in&quot;</li></ol>', page)
+        self.assertNotIn("<b>admin</b>", page)
+        self.assertIn('href="https://test.example.org/admin"', page)
+        self.assertIn('id="count"', page)
+        self.assertIn('id="filter"', page)
+        for word in ("All", "Not tested", "Problem"):
+            self.assertIn(f">{word}</button>", page)
+        # the intro names "Works" and what it does not grant
+        self.assertIn("&quot;Works&quot; here means &quot;tested and it works&quot;, not permission for a merge, a push, a deploy or any other action.", page)
+        self.assertNotIn("&quot;ok&quot; here means", page)
+
+    def test_accept_takes_zero_or_one_shot_per_section(self):
+        self.write_accept()
+        self.assertEqual(build.build(self.dir)[0], 0)  # PR1 one shot, PR2 and PR3 none
+        data = accept_sections()
+        (self.dir / "PR1" / "login-375x667.png").write_bytes(PNG)
+        data["sections"][0]["shots"].append({"src": "PR1/login-375x667.png"})
+        self.write(data)
+        code, text = build.build(self.dir)
+        self.assertEqual(code, 2, text)
+        self.assertIn("sections[0].shots", text)
+        # the same two shots are fine on a review page
+        del data["mode"]
+        self.write(data)
+        self.assertEqual(build.build(self.dir)[0], 0)
+
+    def test_a_bad_mode_or_bad_steps_is_bad_input(self):
+        cases = {
+            "unknown mode": lambda d: d.update(mode="acceptance"),
+            "mode not a string": lambda d: d.update(mode=["accept"]),
+            "steps a string": lambda d: d["sections"][1].update(steps="one step"),
+            "steps not strings": lambda d: d["sections"][1].update(steps=["a", 2]),
+        }
+        for name, change in cases.items():
+            with self.subTest(case=name):
+                data = accept_sections()
+                change(data)
+                self.write_accept(data)
+                code, text = build.build(self.dir)
+                self.assertEqual(code, 2, text)
+        data = accept_sections()
+        data["mode"] = "review"
+        self.write_accept(data)
+        self.assertEqual(build.build(self.dir)[0], 0)
 
     def test_a_missing_screenshot_writes_nothing(self):
         (self.dir / "LH1" / "dialog 390x844.png").unlink()
@@ -131,203 +217,6 @@ class BuildTest(Folder):
         bad = subprocess.run([sys.executable, str(SCRIPTS / "build.py")],
                              capture_output=True, text=True, timeout=30)
         self.assertEqual(bad.returncode, 2)
-
-
-class ServerTest(Folder):
-    def setUp(self):
-        super().setUp()
-        build.build(self.dir)
-        self.server = serve.make_server(self.dir, port=0, quiet=True)
-        self.port = self.server.server_address[1]
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-
-    def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
-        self.thread.join(timeout=5)
-        super().tearDown()
-
-    def request(self, method: str, path: str, body=None, headers=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        payload = body if isinstance(body, (bytes, type(None))) else json.dumps(body).encode("utf-8")
-        conn.request(method, path, body=payload, headers={"Content-Type": "application/json", **(headers or {})})
-        response = conn.getresponse()
-        data = response.read()
-        conn.close()
-        return response.status, data
-
-    def post(self, body, headers=None):
-        status, data = self.request("POST", "/comments", body, headers)
-        return status, json.loads(data.decode("utf-8"))
-
-    def test_post_then_get_round_trip_persists_to_comments_jsonl(self):
-        status, row = self.post({"id": "LH1", "verdict": "change", "text": "  a larger button\n"})
-        self.assertEqual(status, 200, row)
-        self.assertEqual((row["id"], row["verdict"], row["text"]), ("LH1", "change", "a larger button"))
-        self.assertRegex(row["ts"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$")
-        self.assertEqual(self.post({"id": "LH2", "verdict": "ok"})[0], 200)
-        status, data = self.request("GET", "/comments")
-        self.assertEqual(status, 200)
-        rows = json.loads(data.decode("utf-8"))
-        self.assertEqual([(r["id"], r["verdict"]) for r in rows], [("LH1", "change"), ("LH2", "ok")])
-        self.assertEqual(set(rows[0]), {"ts", "id", "verdict", "text"})
-        lines = (self.dir / "comments.jsonl").read_text(encoding="utf-8").splitlines()
-        self.assertEqual(len(lines), 2)
-        self.assertEqual(json.loads(lines[0]), rows[0])
-
-    def test_the_page_and_its_screenshots_are_served(self):
-        status, data = self.request("GET", "/index.html")
-        self.assertEqual(status, 200)
-        self.assertIn("LH1".encode("utf-8"), data)
-        status, data = self.request("GET", "/LH1/dialog%20390x844.png")
-        self.assertEqual((status, data), (200, PNG))
-
-    def test_bad_comments_are_refused_and_not_written(self):
-        for body in ({"id": "LH9", "verdict": "ok"}, {"id": "LH1", "verdict": "yes"},
-                     {"id": "LH1", "verdict": "ok", "text": 5}, ["LH1", "ok"], {"verdict": "ok"}):
-            with self.subTest(body=body):
-                self.assertEqual(self.post(body)[0], 400)
-        self.assertEqual(self.request("POST", "/comments", b"{not json")[0], 400)
-        self.assertEqual(self.request("POST", "/elsewhere", {"id": "LH1", "verdict": "ok"})[0], 404)
-        self.assertFalse((self.dir / "comments.jsonl").exists())
-
-    def test_a_post_after_a_cut_last_line_is_kept_and_read(self):  # full r1 F5
-        cut = '{"ts": "t0", "id": "LH2", "verdict": "question", "text": "'.encode("utf-8") + "é".encode("utf-8")[:1]
-        (self.dir / "comments.jsonl").write_bytes(cut)
-        self.assertEqual(self.post({"id": "LH1", "verdict": "ok"})[0], 200)
-        status, data = self.request("GET", "/comments")
-        self.assertEqual(status, 200)
-        self.assertEqual([(r["id"], r["verdict"]) for r in json.loads(data.decode("utf-8"))], [("LH1", "ok")])
-        out = comments.report(self.dir)
-        self.assertTrue(out.startswith("Lines: 2\n"), out)
-        self.assertIn("- L2 [new]", out)
-
-    def test_a_text_over_the_limit_is_refused_not_cut(self):  # full r1 F6
-        status, row = self.post({"id": "LH1", "verdict": "change", "text": "é" * (serve.MAX_TEXT + 1)})
-        self.assertEqual(status, 413, row)
-        self.assertFalse((self.dir / "comments.jsonl").exists())
-        self.assertEqual(self.post({"id": "LH1", "verdict": "change", "text": "é" * serve.MAX_TEXT})[0], 200)
-
-    def test_foreign_origin_or_host_is_refused(self):
-        good = {"id": "LH1", "verdict": "ok"}
-        self.assertEqual(self.post(good, {"Origin": "http://evil.example"})[0], 403)
-        self.assertEqual(self.post(good, {"Host": "evil.example"})[0], 403)
-        self.assertEqual(self.request("GET", "/comments", headers={"Host": "evil.example"})[0], 403)
-        self.assertEqual(self.post(good, {"Origin": f"http://localhost:{self.port}"})[0], 200)
-        self.assertEqual(self.post(good, {"Origin": f"http://127.0.0.1:{self.port}"})[0], 200)
-
-    def test_nothing_outside_the_folder_is_served(self):
-        (Path(self.tmp.name) / "secret.txt").write_text("no", encoding="utf-8")
-        status, _ = self.request("GET", "/../secret.txt")
-        self.assertEqual(status, 404)
-
-    def test_a_symlink_out_of_the_folder_is_not_followed(self):  # r1 F4
-        secret = Path(self.tmp.name) / "secret.txt"
-        secret.write_text("no", encoding="utf-8")
-        (self.dir / "link.txt").symlink_to(secret)
-        status, data = self.request("GET", "/link.txt")
-        self.assertEqual(status, 404)
-        self.assertNotEqual(data, b"no")
-
-
-class LanServerTest(Folder):
-    """--lan: the owner's phone on the same network. Bound to 127.0.0.1 here (no firewall prompt
-    in a test); `local_clients` emptied, so the test client counts as a phone on the LAN."""
-    LAN = "192.0.2.10"
-
-    def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
-        self.thread.join(timeout=5)
-        super().tearDown()
-
-    def setUp(self):
-        super().setUp()
-        build.build(self.dir)
-        self.server = serve.make_server(self.dir, port=0, quiet=True, lan_ip=self.LAN, bind="127.0.0.1")
-        self.server.local_clients = set()
-        self.port = self.server.server_address[1]
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-        self.lan = {"Host": f"{self.LAN}:{self.port}"}
-
-    def raw(self, method, path, body=None, headers=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        payload = None if body is None else json.dumps(body).encode("utf-8")
-        conn.request(method, path, body=payload, headers={"Content-Type": "application/json", **(headers or {})})
-        response = conn.getresponse()
-        data = response.read()
-        conn.close()
-        return response, data
-
-    def test_a_lan_client_without_the_key_is_refused(self):
-        self.assertEqual(self.raw("GET", "/index.html", headers=self.lan)[0].status, 403)
-        self.assertEqual(self.raw("GET", "/index.html?k=wrong", headers=self.lan)[0].status, 403)
-        self.assertEqual(self.raw("GET", "/index.html?k=%D0%AF", headers=self.lan)[0].status, 403)
-        self.assertEqual(self.raw("GET", "/index.html", headers={**self.lan, "Cookie": f"{serve.COOKIE}_{self.port}=x"})[0].status, 403)
-        # the right key under another server's cookie name opens nothing here
-        other = {**self.lan, "Cookie": f"{serve.COOKIE}_{self.port + 1}={self.server.token}"}
-        self.assertEqual(self.raw("GET", "/index.html", headers=other)[0].status, 403)
-        self.assertEqual(self.raw("POST", "/comments", {"id": "LH1", "verdict": "ok"}, self.lan)[0].status, 403)
-        self.assertFalse((self.dir / "comments.jsonl").exists())
-
-    def test_the_key_in_the_link_opens_the_page_and_its_cookie_the_rest(self):
-        response, _ = self.raw("GET", f"/index.html?k={self.server.token}", headers=self.lan)
-        self.assertEqual(response.status, 200)
-        cookie = response.getheader("Set-Cookie", "")
-        self.assertIn(f"{serve.COOKIE}_{self.port}={self.server.token}", cookie)  # one name per port
-        self.assertIn("HttpOnly", cookie)
-        jar = {**self.lan, "Cookie": cookie.split(";")[0]}
-        self.assertEqual(self.raw("GET", "/LH1/dialog%20390x844.png", headers=jar)[0].status, 200)
-        posted = self.raw("POST", "/comments", {"id": "LH1", "verdict": "ok"},
-                          {**jar, "Origin": f"http://{self.LAN}:{self.port}"})
-        self.assertEqual(posted[0].status, 200, posted[1])
-        self.assertEqual(self.raw("GET", "/comments", headers=jar)[0].status, 200)
-
-    def test_the_lan_url_carries_the_key(self):
-        self.assertEqual(serve.lan_url(self.server), f"http://{self.LAN}:{self.port}/index.html?k={self.server.token}")
-
-    def test_find_lan_ip_falls_back_to_the_host_name_without_a_route(self):  # full r2 F1
-        from unittest import mock
-
-        class NoRoute:
-            def __init__(self, *args):
-                pass
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *args):
-                return False
-
-            def connect(self, address):
-                raise OSError("Network is unreachable")
-
-        hosts = [(2, 2, 17, "", ("127.0.0.1", 0)), (2, 2, 17, "", ("192.168.1.20", 0))]
-        with mock.patch.object(serve.socket, "socket", NoRoute), \
-                mock.patch.object(serve.socket, "getaddrinfo", return_value=hosts):
-            self.assertEqual(serve.find_lan_ip(), "192.168.1.20")
-        with mock.patch.object(serve.socket, "socket", NoRoute), \
-                mock.patch.object(serve.socket, "getaddrinfo", side_effect=OSError("no name")):
-            self.assertIsNone(serve.find_lan_ip())
-
-    def test_the_lan_host_is_refused_without_lan(self):
-        plain = serve.make_server(self.dir, port=0, quiet=True)
-        thread = threading.Thread(target=plain.serve_forever, daemon=True)
-        thread.start()
-        try:
-            self.assertIsNone(serve.lan_url(plain))
-            port = plain.server_address[1]
-            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-            conn.request("GET", "/index.html", headers={"Host": f"{self.LAN}:{port}"})
-            self.assertEqual(conn.getresponse().status, 403)
-            conn.close()
-        finally:
-            plain.shutdown()
-            plain.server_close()
-            thread.join(timeout=5)
-
 
 class CommentsReportTest(Folder):
     def test_report_by_section_marks_new_rows_and_strays(self):
@@ -367,23 +256,28 @@ class CommentsReportTest(Folder):
         out = comments.report(self.dir)
         self.assertTrue(out.startswith("Lines: 0\n"))
         self.assertEqual(out.count("Last: no comment"), 2)
+        self.assertNotIn("Not tested", out)
 
+    def test_review_mode_output_is_unchanged(self):
+        rows = [{"ts": "t1", "id": "LH1", "verdict": "ok", "text": ""}]
+        (self.dir / "comments.jsonl").write_text(json.dumps(rows[0], ensure_ascii=False) + "\n", encoding="utf-8")
+        self.assertEqual(comments.report(self.dir).splitlines(), [
+            "Lines: 1", "# Review — the dialogs", "",
+            "## LH1 — The reset dialog", "Last: ok", "- L1 [new] t1 **ok**", "",
+            "## LH2 — Privacy", "Last: no comment"])
 
-class ServeCliTest(Folder):
-    def test_cli_binds_a_free_local_port_and_writes_server_json(self):
-        proc = subprocess.Popen([sys.executable, str(SCRIPTS / "serve.py"), str(self.dir)],
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        try:
-            line = proc.stdout.readline().strip()
-            match = re.match(r"^READY http://127\.0\.0\.1:(\d+)/index\.html$", line)
-            self.assertTrue(match, line)
-            info = json.loads((self.dir / "server.json").read_text(encoding="utf-8"))
-            self.assertEqual(info["port"], int(match.group(1)))
-            self.assertEqual(info["pid"], proc.pid)
-        finally:
-            proc.terminate()
-            proc.communicate(timeout=10)
-
+    def test_accept_report_names_the_not_tested_sections_at_the_end(self):
+        self.write_accept()
+        rows = [{"ts": "t1", "id": "PR1", "verdict": "Problem", "text": "white screen"},
+                {"ts": "t2", "id": "PR1", "verdict": "Works", "text": ""}]
+        text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+        (self.dir / "comments.jsonl").write_text(text, encoding="utf-8")
+        out = comments.report(self.dir, since=1)
+        self.assertTrue(out.startswith("Lines: 2\n"), out)
+        self.assertIn("## PR1 — The login\nLast: Works\n- L1 t1 **Problem**: white screen\n- L2 [new] t2 **Works**", out)
+        self.assertIn("## PR2 — The rating\nLast: Not tested\n", out)
+        self.assertNotIn("no comment", out)
+        self.assertTrue(out.rstrip().endswith("## Not tested\n- PR2 — The rating\n- PR3 — The ban"), out)
 
 class UtilsSkillTextTest(unittest.TestCase):
     """The utils:review-page skill: when a normal session starts a page and how it ends it."""
@@ -443,6 +337,16 @@ class UtilsSkillTextTest(unittest.TestCase):
         self.assertIn("\"ok\"", self.flat_body)
         self.assertIn("never grants", self.flat_body)
 
+    def test_accept_mode_has_its_triggers_and_grants_nothing(self):
+        description = next(line for line in self.frontmatter.splitlines() if line.startswith("description:"))
+        for needle in ("test deployed changes live", "test checklist", "acceptance checklist", 'in accept mode "Works", "Problem", "question"'):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, description)
+        self.assertIn('`"mode": "accept"`', self.body)
+        self.assertIn("\"Works\" on an accept page means \"I tested it and it works\" and never grants",
+                      self.flat_body)
+        self.assertIn("zero or one per section, phone size", self.flat_body)
+
     def test_the_page_is_never_published(self):
         self.assertIn("The page and its files are never a claude.ai artifact, never committed, "
                       "never published", self.flat_body)
@@ -454,6 +358,7 @@ class UtilsSkillTextTest(unittest.TestCase):
     def test_the_readme_lists_the_skill(self):
         readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
         self.assertIn("`review-page` (since 0.9.0)", readme)
+        self.assertIn("Accept mode since 0.10.0", readme)
         self.assertIn("plugins/utils/skills/review-page/SKILL.md", readme)
 
 

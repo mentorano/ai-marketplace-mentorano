@@ -2390,10 +2390,10 @@ class GeminiPanelTextTest(unittest.TestCase):
 
     def test_versions_match(self):
         plugin = json.loads(read_text(PLUGIN_DIR / ".claude-plugin" / "plugin.json"))
-        self.assertEqual("0.33.0", plugin["version"])  # bumped when web search was allowed
+        self.assertEqual("0.34.1", plugin["version"])  # bumped when the cleanup rule lost its version
         manifest = json.loads(read_text(ROOT / ".claude-plugin" / "marketplace.json"))
         entry = next(p for p in manifest["plugins"] if p["name"] == "captain")
-        self.assertEqual("0.33.0", entry["version"])
+        self.assertEqual("0.34.1", entry["version"])
 
     def test_consensus_md_follows_the_effective_panel(self):
         text = self.flat(self.CONSENSUS_MD)

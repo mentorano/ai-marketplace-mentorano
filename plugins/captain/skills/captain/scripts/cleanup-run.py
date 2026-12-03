@@ -68,6 +68,11 @@ branch: the run checkout first, then the other worktrees; when none has it, the 
 Git runs without optional locks, so --dry-run does not even refresh the index. The Supacode CLI is not called: see reference/health.md.
 Exit codes: 0 every item handled (removed, would remove or skipped); 2 bad arguments, a missing
 manifest or a missing run.md.
+
+The owner's allow rule ends in `--run-dir=*` (reference/health.md), and `*` matches any text, so
+the script itself refuses (exit 2, nothing read or changed) a --run-dir that is not an existing
+absolute `<git toplevel>/tmp/captain/<YYYYMMDD-HHMMSS>` directory (symlinks resolved) with
+created.jsonl and run.md, a `..` segment, an unknown or abbreviated argument.
 """
 from __future__ import annotations
 
@@ -92,6 +97,7 @@ MARKER_MAX_AGE = 5 * 24 * 3600  # seconds; the same stale rule as archive-sessio
 PROCESS_TIMEOUT = 10  # seconds, for each ps and lsof call
 LOGS_DIR = "tmp/claude-logs"
 DISPOSABLE_DIRS = {"node_modules", "__pycache__", ".pytest_cache"}
+RUN_ID = re.compile(r"\d{8}-\d{6}")
 
 
 def run_git(directory: str, *args: str) -> subprocess.CompletedProcess:
@@ -761,19 +767,37 @@ def read_manifest(path: Path) -> tuple[list[dict], list[str]]:
     return entries, bad
 
 
+def run_dir_problem(raw: str) -> str | None:
+    """Why --run-dir is refused; None for a run dir of a captain run."""
+    if not raw.startswith(os.sep) or ".." in Path(raw).parts:
+        return "not an absolute path without .. segments"
+    path = Path(os.path.realpath(raw))
+    if not RUN_ID.fullmatch(path.name) or path.parent.name != "captain" \
+            or path.parent.parent.name != "tmp":
+        return "not <git toplevel>/tmp/captain/<YYYYMMDD-HHMMSS>"
+    root = path.parent.parent.parent
+    top = git_out(str(path), "rev-parse", "--show-toplevel")  # from the run dir: no nested repo
+    if top is None or os.path.realpath(top) != str(root):
+        return f"{root} is not the run dir's git toplevel"
+    if not (path / "created.jsonl").is_file() or not (path / "run.md").is_file():
+        return "no created.jsonl and run.md"
+    return None
+
+
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     parser.add_argument("--run-dir", required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--include-run-checkout", action="store_true",
                         help="also remove the run checkout; only on the owner's request")
     args = parser.parse_args(argv)
-    run_dir = Path(real(args.run_dir))
-    manifest, run_md = run_dir / "created.jsonl", run_dir / "run.md"
-    if not os.path.isabs(args.run_dir) or not manifest.is_file() or not run_md.is_file():
-        print(f"cleanup-run: need an absolute --run-dir with created.jsonl and run.md: "
-              f"{args.run_dir}", file=sys.stderr)
+    problem = run_dir_problem(args.run_dir)
+    if problem:
+        print(f"cleanup-run: need --run-dir=<git toplevel>/tmp/captain/<YYYYMMDD-HHMMSS> with "
+              f"created.jsonl and run.md ({problem}): {args.run_dir}", file=sys.stderr)
         return 2
+    run_dir = Path(os.path.realpath(args.run_dir))  # the path the check resolved, not real()
+    manifest, run_md = run_dir / "created.jsonl", run_dir / "run.md"
     run = read_run(run_md.read_text(encoding="utf-8"))
     entries, bad = read_manifest(manifest)
     _, cwds = session_cwds()  # captain mode does not decide anything here (D6), only the cwds

@@ -256,21 +256,98 @@ agent name and the identity of the worktree's `.git` file. Nobody writes the fil
 worktree missing from it is not the run's and goes to the queue (R10).
 
 **The script.** A `captain:runner` runs `cleanup-run.py` at R14/R17 cleanup, and again when
-the owner has merged the feature branch into the default branch or asks for it, exactly as
-start step 3 allowed it (no other quoting, no argument beyond the two allowed forms):
+the owner has merged the feature branch into the default branch or asks for it, exactly in this
+form (no other quoting, no wrapper, no `cd`, no `&&`, one command per call), with
+` --include-run-checkout` at the end only on the owner's request (Run checkout, below):
 
-    python3 '<skill root>/scripts/cleanup-run.py' --run-dir='<abs run dir>'
+    python3 '<clone>/plugins/captain/skills/captain/scripts/cleanup-run.py' --run-dir='<abs run dir>'
 
-Start step 3 adds this exact command as one allow rule in `.claude/settings.local.json`, and
-the same command with the run checkout flag as a second rule, the script path and run dir
-filled in, no wildcard in the arguments:
-`Bash(python3 '<skill root>/scripts/cleanup-run.py' --run-dir='<abs run dir>')` and
-`Bash(python3 '<skill root>/scripts/cleanup-run.py' --run-dir='<abs run dir>' --include-run-checkout)`.
-Main fixes the run ID (`<YYYYMMDD-HHMMSS>`) when it writes the rules; step 5 creates
-`tmp/captain/<run-id>/` with that same ID.
+`<clone>` is the marketplace clone, a path with no version in it, so one rule holds across
+captain updates. Main finds it once per run: the marketplace name is the path part after
+`plugins/cache/` in the captain skill's base directory (`~/.claude/plugins/cache/<marketplace>/
+captain/<version>/skills/captain`), and `<clone>` is that marketplace's `installLocation` in
+`~/.claude/plugins/known_marketplaces.json` (`Read`; today
+`/Users/<user>/.claude/plugins/marketplaces/ai-marketplace-mentorano`), absolute, `~` written out; main
+puts the whole command, path filled in, in the runner's prompt. When the
+skill base directory is not under `plugins/cache/` or the marketplace has no `installLocation`,
+the runner calls `python3 '<skill root>/scripts/cleanup-run.py' --run-dir='<abs run dir>'`
+instead; no rule matches it, so the call prompts. The clone is the
+marketplace's git checkout; an update pulls it first and copies the plugin from it, so its
+script equals the installed one's or is newer (a session started before the update): a newer
+script reads the same run.md labels, warns on a missing one (Output, below) and skips what it
+cannot prove.
 
-`--dry-run` lists `WOULD-REMOVE` and changes nothing; the allow rules do not cover it, so use it
-only when asked.
+**The user rule.** One allow rule in the owner's `~/.claude/settings.json` covers both forms in
+every run, every repository and every captain version, no wildcard in the path:
+
+    Bash(python3 '<clone>/plugins/captain/skills/captain/scripts/cleanup-run.py' --run-dir=*)
+
+Start step 3 never asks about it and never writes it: no agent writes any `settings*.json`, and
+no hook, script or setting of the plugin grants a permission. Main `Read`s
+`~/.claude/settings.json` and looks for that exact string in `permissions.allow`, `<clone>`
+filled in. Present → nothing to say. Missing → one chat line, no question, then the run goes on:
+"Once, for all later runs and versions: cleanup-run.py without asking —" and the permission
+command below alone in its own code block, `S=~/.claude/settings.json` and the one rule,
+`<clone>` filled in.
+
+Because the `*` matches any text, `cleanup-run.py` itself refuses (exit 2, nothing changed) a
+`--run-dir` that is not an existing absolute `<git toplevel>/tmp/captain/<YYYYMMDD-HHMMSS>`
+directory with `created.jsonl` and `run.md`, any `..` segment, and any unknown or abbreviated
+argument.
+
+No hook runs on a plugin install or update (https://code.claude.com/docs/en/hooks: `Setup` fires
+only with `--init`, `--init-only` or `--maintenance`; `SessionStart` matchers are `startup`,
+`resume`, `clear`, `compact`, `fork`), and a hook may not grant permissions anyway: do not build
+one. The version-free path is what keeps the rule valid after an update.
+
+**Permission commands.** No agent writes a settings file; every permission rule a run needs goes
+to the owner as one `!` command in its own code block: the cleanup rule above, the plan's
+permissions and `~/.claude/captain/` of start step 3 (`S='<abs repo>/.claude/settings.local.json'`,
+one quoted argument per rule; the run waits for them before code agents launch). A timestamped
+backup goes to `~/.claude/`; a missing file counts as `{}`; `unique` drops a duplicate and sorts
+the list; the file is rewritten in place, so a symlinked settings file stays a symlink:
+
+```
+! S=<settings file>; B=~/.claude/$(basename "$S").bak-$(date +%Y%m%d-%H%M%S) && { [ ! -e "$S" ] && printf '{}\n' >| "$B" || command cp "$S" "$B"; } && jq '.permissions.allow = ((.permissions.allow // []) + $ARGS.positional | unique)' "$B" --args "<rule>" >| "$B.new" && command cat "$B.new" >| "$S" && command rm "$B.new"
+```
+
+The end report's removal (R17, item 2) is the same command with
+`.permissions.allow = ((.permissions.allow // []) - $ARGS.positional)` as the jq filter.
+
+Away: no line; `run.md` notes it and the end report's queue (R17, item 1) carries the command.
+The line never comes back after an update, since the rule names no version. A 0.34.0 rule with
+`<skill root>` in it matches nothing any more; the removal command above takes it out. Without
+the rule the runner's cleanup call simply prompts the owner, as any other command does.
+
+How the rule matches (https://code.claude.com/docs/en/permissions, "Wildcard patterns" and
+"Compound commands"): everything before the `*` is matched as written, the quotes
+too; the `*` matches any text, so the run dir and an optional `--include-run-checkout` (or
+`--dry-run`) after it; `&&`, `||`, `;`, `|`, `&` and newlines split the command and every part
+needs its own approval, so no second command rides on the rule that way. The docs do not say
+whether a command substitution (`$(…)`, backticks) inside the argument is split out the same
+way: not confirmed; the script's own refusals above cover the argument. A `*` inside the path
+would also match `../` and a second script, and draws the startup warning "has a wildcard
+before the rest of the command"
+(https://code.claude.com/docs/en/errors#has-a-wildcard-before-the-rest-of-the-command), so the
+rule takes the version-free clone path instead. A matching allow rule resolves before the auto
+mode classifier, and on entering auto mode Claude Code drops broad rules such as `Bash(python*)` and "some wildcarded
+paths" (https://code.claude.com/docs/en/permission-modes, "How the classifier evaluates
+actions"). The docs do not say whether a fixed script path with a trailing `*` stays; `/permissions`
+in an auto mode session shows it.
+
+**Why:** 03.12.2026, captain 0.33.0 in auto mode: the classifier denied main's `Write` of the
+two per-run rules into `.claude/settings.local.json` ("Unauthorized Access": an agent may not
+widen its own permissions), and a plugin hook that returned `permissionDecision: "allow"` for
+the command was rejected as "Undermining Oversight". The owner: "please, let's stop asking for
+these permissions, the Captain should always set them, there is no point in asking" and "let's
+see how we can fix this, it is important!". 0.34.0's rule named the version, so it asked again
+after every update; the owner, 03.12.2026: "what question, about what? :) didn't we say no
+questions and always clean up!" and "check it, I want it to ask me as little as possible - and
+if there is some hook after a plugin update that redoes the setup automatically, think it
+through".
+
+`--dry-run` lists `WOULD-REMOVE` and changes nothing; the rule covers it too, but use it only
+when asked.
 
 **Output.** The first line is `READ feature=<branch|-> base=<branch|none|-> default=<branch|->
 checkout=<path|-> base_sha=<sha|-> agents=<n>`: what the script read from `run.md` (`-`: the
@@ -329,8 +406,8 @@ captain mode on again.
 **Run checkout.** Not at R17: follow-up work uses the same feature branch
 and worktree (R1). Without the flag the script always keeps it, `reason=run checkout kept;
 pass --include-run-checkout on the owner's request`, with or without a live marker. Only when
-the owner asks, the runner runs `git -C '<abs repo>' fetch origin` and then the second allowed
-command, with `--include-run-checkout`. The script then removes the run checkout when all hold:
+the owner asks, the runner runs `git -C '<abs repo>' fetch origin` and then the command above
+with `--include-run-checkout` at the end. The script then removes the run checkout when all hold:
 the feature branch has commits beyond the run's `Base SHA`, and its head is an ancestor of
 `origin/<default>`; no marker that is not stale has its `cwd` inside it, and no process works
 in it; the tree is clean; no other tool locks it. It deletes the feature branch only from a

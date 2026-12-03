@@ -1,7 +1,8 @@
 """Shared by build.py, serve.py and comments.py of the owner review page.
 
 The review folder holds sections.json (the input), index.html (built), the screenshots, and
-comments.jsonl (one JSON object per line: ts, id, verdict, text). Standard library only.
+comments.jsonl (one JSON object per line: ts, id, verdict, text, and comment_id on rows the page
+sent with one). Standard library only.
 """
 from __future__ import annotations
 
@@ -12,7 +13,12 @@ from pathlib import Path
 SECTIONS = "sections.json"
 COMMENTS = "comments.jsonl"
 SERVER = "server.json"
-VERDICTS = ("ok", "change", "question")
+# per mode: (verdict, CSS class, needs a text); "review" is the default when sections.json names none
+MODES = {
+    "review": (("ok", "ok", False), ("change", "chg", True), ("question", "q", True)),
+    "accept": (("Works", "ok", False), ("Problem", "chg", True), ("question", "q", True)),
+}
+NOT_TESTED = "Not tested"
 # R19: two capital letters and a number (LH1, KD12)
 ID_RE = re.compile(r"[A-Z]{2}\d+")
 
@@ -30,6 +36,8 @@ def load_sections(path: Path) -> dict:
     problems = []
     if not isinstance(data, dict):
         raise BadInput(f"{path}: the top level must be an object")
+    problems += mode_problems(data)
+    mode = data.get("mode", "review")
     if not isinstance(data.get("title"), str) or not data["title"].strip():
         problems.append("title: a non-empty string is needed")
     sections = data.get("sections")
@@ -63,6 +71,7 @@ def load_sections(path: Path) -> dict:
         for key in ("links", "shots"):
             if not isinstance(section.get(key, []), list):
                 problems.append(f"{where}.{key}: a list is needed")
+        problems += steps_and_shot_count_problems(section, where, mode)
         for k, link in enumerate(as_seq(section.get("links"))):
             href = link.get("href") if isinstance(link, dict) else None
             if not isinstance(href, str) or not re.match(r"https?://[^\s]+\Z", href):
@@ -74,6 +83,36 @@ def load_sections(path: Path) -> dict:
     if problems:
         raise BadInput("\n".join(problems))
     return data
+
+
+def mode_problems(data: dict) -> list[str]:
+    mode = data.get("mode", "review")
+    if isinstance(mode, str) and mode in MODES:
+        return []
+    return [f"mode: {mode!r} is not one of {', '.join(MODES)}"]
+
+
+def steps_and_shot_count_problems(section: dict, where: str, mode) -> list[str]:
+    problems = []
+    steps = section.get("steps", [])
+    if not isinstance(steps, list) or not all(isinstance(s, str) for s in steps):
+        problems.append(f"{where}.steps: a list of strings is needed")
+    if mode == "accept" and len(as_seq(section.get("shots"))) > 1:
+        problems.append(f"{where}.shots: at most one screenshot per section on an accept page")
+    return problems
+
+
+def mode_of(data: dict) -> str:
+    """The mode of sections.json that load_sections accepted."""
+    return data.get("mode", "review")
+
+
+def verdicts(mode: str) -> tuple[str, ...]:
+    return tuple(word for word, _, _ in MODES[mode])
+
+
+def needs_text(mode: str, verdict: str) -> bool:
+    return any(word == verdict and need for word, _, need in MODES[mode])
 
 
 def safe_relative(src: str) -> bool:

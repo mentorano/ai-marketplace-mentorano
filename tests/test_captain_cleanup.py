@@ -55,7 +55,7 @@ class CleanupCase(unittest.TestCase):
                         CAPTAIN_STATE_DIR=str(base / "sessions"))
         self.repo, self.origin = base / "repo", base / "origin.git"
         self.trees = self.repo / ".claude" / "worktrees"
-        self.run_dir = base / "tmp" / "captain" / RUN_ID
+        self.run_dir = self.repo / "tmp" / "captain" / RUN_ID  # <git toplevel>/tmp/captain/<id>
         self.run_dir.mkdir(parents=True)
         (base / "sessions").mkdir()
         self.git(base, "init", "-q", "--bare", "-b", "main", str(self.origin))
@@ -552,6 +552,72 @@ class CleanupRunTest(CleanupCase):
         (self.run_dir / "run.md").unlink()
         result = self.script(CLEANUP, f"--run-dir={self.run_dir}")
         self.assertEqual(result.returncode, 2)
+
+
+class RunDirRefusalTest(CleanupCase):
+    """The owner's allow rule ends in `--run-dir=*`: the script refuses anything but a run dir."""
+
+    def assert_refused(self, *args: str) -> None:
+        before = self.snapshot()
+        result = self.script(CLEANUP, *args)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(self.snapshot(), before)
+
+    def copy_run_dir(self, target: Path) -> Path:
+        target.mkdir(parents=True)
+        for name in ("run.md", "created.jsonl"):
+            shutil.copy(self.run_dir / name, target / name)
+        return target
+
+    def test_a_dot_dot_segment_is_refused(self):
+        self.assert_refused(f"--run-dir={self.run_dir.parent}/../captain/{RUN_ID}")
+
+    def test_a_relative_run_dir_is_refused(self):
+        self.assert_refused(f"--run-dir=tmp/captain/{RUN_ID}")
+
+    def test_a_run_dir_with_another_name_is_refused(self):
+        other = self.copy_run_dir(self.repo / "tmp" / "captain" / "demo")
+        self.assert_refused(f"--run-dir={other}")
+
+    def test_a_run_dir_outside_tmp_captain_is_refused(self):
+        other = self.copy_run_dir(self.repo / "tmp" / "other" / RUN_ID)
+        self.assert_refused(f"--run-dir={other}")
+
+    def test_a_run_dir_not_under_a_git_toplevel_is_refused(self):
+        other = self.copy_run_dir(self.repo.parent / "tmp" / "captain" / RUN_ID)
+        self.assert_refused(f"--run-dir={other}")
+
+    def test_a_symlink_to_another_directory_is_refused(self):
+        target = self.copy_run_dir(self.repo.parent / "elsewhere")
+        link = self.repo / "tmp" / "captain" / "20261013-160000"
+        link.symlink_to(target, target_is_directory=True)
+        self.assert_refused(f"--run-dir={link}")
+
+    def test_a_run_dir_in_a_nested_repository_is_refused(self):
+        self.git(self.repo / "tmp" / "captain", "init", "-q")
+        self.assert_refused(f"--run-dir={self.run_dir}")
+
+    def test_the_checked_path_is_the_path_read(self):
+        alias = self.repo.parent / "alias'"  # real() would strip the quote and read <base>/alias
+        alias.symlink_to(self.run_dir, target_is_directory=True)
+        result = self.script(CLEANUP, f"--run-dir={alias}", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.startswith("READ feature=" + FEATURE), result.stdout)
+
+    def test_a_missing_manifest_is_refused(self):
+        (self.run_dir / "created.jsonl").unlink()
+        self.assert_refused(f"--run-dir={self.run_dir}")
+
+    def test_unknown_and_abbreviated_arguments_are_refused(self):
+        for extra in ("--force", "--include", "--dry", "extra"):
+            with self.subTest(extra=extra):
+                self.assert_refused(f"--run-dir={self.run_dir}", extra)
+
+    def test_the_run_dir_with_both_allowed_flags_still_runs(self):
+        result = self.script(CLEANUP, f"--run-dir={self.run_dir}", "--dry-run",
+                             "--include-run-checkout")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 SIX_DAYS = 6 * 24 * 3600

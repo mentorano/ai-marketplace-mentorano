@@ -30,7 +30,7 @@ that writer by `SendMessage` (DL3), before the DL1 list. In doubt → delegate (
 - `Write` and `Edit` of the run state (`./tmp/captain/<run>/`), TODO files at the repo root
   (`TODO`, or `TODO*` with a doc suffix below; never `TODO.py`),
   `docs/**` (plans, specs, notes: `.md`, `.mdx`, `.markdown`, `.txt`, `.rst`, `.adoc`),
-  `.claude/settings.local.json` (the change the owner approved, R15), the TODO files and
+  the TODO files and
   `docs/**` of the run checkout `.claude/worktrees/captain-run-<id>` (same rules), and the session's auto
   memory `~/.claude/projects/<project>/memory/*.md`. A plugin skill file (`SKILL.md`, anything
   under `plugins/*/skills/`, also under `docs/`, in any letter case) is product code: DL2.

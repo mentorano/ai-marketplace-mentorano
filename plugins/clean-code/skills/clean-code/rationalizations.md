@@ -13,6 +13,8 @@ right column is the answer.
 | "The tests pass." | Tests prove behaviour, not shape. Both are the deliverable. |
 | "Don't gold-plate it." | A function under 20 lines is not gold. Uncle Bob: functions "should hardly ever be 20 lines long", and Kent Beck's Sparkle functions were two to four. 20 is where he stops, not where he aims. |
 | "The user just wants it working." | The user wants it working next month too. |
+| "The ID in the comment helps find the decision." | `git log -S` and the spec find it. The code must read without it, and the next reader does not know what `TD97` was. Keep the why, drop the ID, the name and the date. |
+| "The comment makes the code clearer." | Then the name is not clear. Rename it and delete the comment that restates the code. |
 | "Adding a `# noqa` is faster." | A suppression is a safety the code overrode on purpose. Write the reason on the line or fix the finding. |
 | "This function is complex because the domain is complex." | Then the complexity is a type, not a branch: polymorphism, a strategy, or a lookup table. Not nested `if`s. |
 | "One more parameter won't hurt." | The fourth parameter is a missing object. Name it. |

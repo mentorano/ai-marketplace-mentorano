@@ -295,6 +295,28 @@ Since 0.33.0 no prompt forbids the web. Codex reviews, consults and votes run as
 against their official docs, with the source URL; agy and the Fable and Opus agents get the same
 line. The `timeout` of each call still caps it, and a timeout retry keeps web search on.
 
+Since 0.34.0 a run never asks about the `cleanup-run.py` permission and never writes it. One
+allow rule in your `~/.claude/settings.json`,
+`Bash(python3 '<skill root>/scripts/cleanup-run.py' --run-dir=*)`, covers the cleanup with and
+without `--include-run-checkout` in every run. The start reads that file; when the rule is
+missing it shows one `!` command that backs the file up and adds the rule with `jq`, and the run
+goes on (without the rule the cleanup call just prompts). `/captain:captain-setup` shows the same
+command. The rule names one captain version, so the line comes back once after each update.
+Before, the run wrote two per-run rules into `.claude/settings.local.json`; in auto mode the
+classifier denied that write, since an agent may not widen its own permissions. The plan's
+permissions of start step 3 now go the same way: the owner gets one `!` command for
+`.claude/settings.local.json`, and main writes no settings file.
+
+Since 0.34.1 the rule names the marketplace clone instead of the versioned plugin cache,
+`Bash(python3 '<clone>/plugins/captain/skills/captain/scripts/cleanup-run.py' --run-dir=*)`
+(`<clone>` is the marketplace's `installLocation` in `~/.claude/plugins/known_marketplaces.json`,
+for example `~/.claude/plugins/marketplaces/ai-marketplace-mentorano` written out), and the
+runner calls the script there: you add the rule once and it survives every update. Claude Code
+has no hook on a plugin install or update, so nothing could renew a versioned rule. Since `*` matches any text,
+`cleanup-run.py` refuses a `--run-dir` that is not `<git toplevel>/tmp/captain/<YYYYMMDD-HHMMSS>`
+with its `created.jsonl` and `run.md`, a `..` segment and any unknown or abbreviated argument. A
+0.34.0 rule can be removed.
+
 Since 0.10.0 the captain runs the merges itself: `git merge --no-ff` of a reviewed agent branch,
 `git merge --abort`, and `git commit --no-edit` after an agent resolved the conflicts. The
 auto-mode classifier denied agents' reviewed merges too often. `hooks/guard.py` checks these
@@ -373,6 +395,11 @@ JavaScript file (a type annotation, `private`) is an error: such a `.js` file
 is a broken run and such an inline HTML script is listed as `UNPARSED`; two
 inline scripts on one HTML line count that line once.
 
+Since 0.7.2 a comment carries no history: no ticket, task, decision or
+review-finding ID, no name of who asked or decided, no date and no spec path.
+That belongs in the commit message, the spec and the docs. Most functions need
+no comment, and the one that stays is usually one line.
+
 ### project-memory
 
 Committed project memory: durable rules about the code — traps, verification
@@ -441,7 +468,11 @@ Small helpers for working with Claude Code.
   `comments.py --since <n>` and turns them into fixes and answers. Yes/no and
   permission questions stay in the chat, `ok` never grants a merge or a push,
   the stop command is always given, and the page is never published. A
-  background agent starts one only when its prompt says so.
+  background agent starts one only when its prompt says so. Accept mode since
+  0.10.0 (`"mode": "accept"`): after a deploy the owner tests the live changes
+  section by section with steps and TEST or PROD links, marks each `Works`,
+  `Problem` or `question`, and sees a counter and a filter of what is still
+  `Not tested`; `Works` grants nothing either.
   See [`plugins/utils/skills/review-page/SKILL.md`](plugins/utils/skills/review-page/SKILL.md).
 - `self-review` (since 0.8.0) is one pass over an output you just wrote, in the
   same context, before anyone acts on it: code (a diff), a fix of review

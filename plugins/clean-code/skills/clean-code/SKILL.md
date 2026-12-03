@@ -209,7 +209,7 @@ report. A green measurement proves shape, not behaviour.
 |---|---|---|
 | Correctness | Does it do what the task says? Edge cases, error paths, concurrency. | missing branch, swallowed error, off-by-one |
 | Design | One job per unit? Dependencies point inward? Nothing leaks across a boundary? | rule in the adapter, DTO across a boundary, hidden side effect |
-| Readability | Names, length, nesting, comments. | name says how not what, comment restates the code, flag argument |
+| Readability | Names, length, nesting, comments. | name says how not what, comment restates the code, an ID, a person or a date in a comment, flag argument |
 
 Every finding is revalidated against the source before it is fixed. A
 finding that does not survive the second look is reported as rejected, with
@@ -292,9 +292,16 @@ by the project, not a rule added to this skill.
   string, not a status code, not `None` with a comment.
 - **Comments explain why.** Intent, a warning, a consequence the reader
   would not expect. Not what: the code says what, so a comment that
-  restates the next line is deleted and the reason it was written goes
-  into a better name. Code you cannot rename (a regex, an obscure argument
-  to a library call) is the one place a comment may say what it means.
+  restates the code is deleted and the reason it was written goes into a
+  better name. Code you cannot rename (a regex, an obscure argument to a
+  library call) is the one place a comment may say what it means. Most
+  functions need no comment, and a comment that stays is short, usually
+  one line. No history in a comment: no ticket, task, decision or
+  review-finding ID (`PF1`, `TD97`, `Codex F3`, `BR-31`, `ZD24`), no name
+  of who asked or decided, no date, no spec path cited as the source.
+  That goes in the commit message, the spec and the docs, and `git log -S`
+  finds it from the line. `* PF1 (Codex F3) + TD97: ...` keeps only the
+  why, or goes.
 - **Dead code is deleted.** Not commented out, not kept "in case".
 - **Tests are code.** Same rules: one behaviour per test, not one
   assertion, a name that reads as a sentence, no logic in the test that

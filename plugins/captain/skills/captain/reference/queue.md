@@ -592,8 +592,9 @@ else it goes into item 6.
 
 1. The queue: ready commands, one per line; the owner says yes per item and runs each
    approved one as a `!` command, in order (owner `!` commands, above).
-2. The permissions added to `.claude/settings.local.json` in R15, with the
-   proposal to remove them (main writes that after the owner's yes).
+2. The permissions the owner added to `.claude/settings.local.json` in R15, with the owner's
+   `!` command that removes them (`reference/health.md`, "Permission commands"); main writes
+   no settings file.
 3. Subtasks cut to fit the box (a box only), and the TODO file they went to.
 4. External-system parts that were stopped.
 5. Decisions: away mode all; present mode the consensus ones. Away mode also lists each

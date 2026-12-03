@@ -86,7 +86,7 @@ not as state.
    replaced by [Successor terminal](#successor-terminal), and used again as its fallback.
 3. [ ] A `captain:runner` writes the kickoff (template below) to `~/.claude/kickoffs/<session
    name>.md`, and ONLY there. Main gives it the kickoff text and the name; the runner needs a
-   `Write` permission for `~/.claude/kickoffs/` (R15 step 3; ask the owner once).
+   `Write` permission for `~/.claude/kickoffs/` (R15 step 3: the owner's `!` command, once).
 4. [ ] Tell the owner one line, in the owner's language, then stop:
    "Context is Nk — handoff at <path>; type /clear, then `/captain resume`".
 5. The owner types `/clear`, then `/captain resume`. The kickoff hook injects the file and moves

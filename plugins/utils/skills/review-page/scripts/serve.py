@@ -3,10 +3,13 @@
 
 Usage: serve.py <review folder> [--port N] [--lan]     (no --port, or 0: a free port)
 
-Serves the folder read-only. POST /comments with {"id", "verdict", "text"} appends
-{"ts", "id", "verdict", "text"} to <folder>/comments.jsonl; GET /comments returns every row.
-`verdict` is one of ok, change, question; `id` must be a section of sections.json; a text over
-MAX_TEXT characters is refused (413), never cut.
+Serves the folder read-only. POST /comments with {"id", "verdict", "text", "comment_id"} appends
+{"ts", "id", "verdict", "text", "comment_id"} to <folder>/comments.jsonl; GET /comments returns every
+row. `comment_id` is the page's own unique ID of the comment (8–64 letters, digits or `-`, else 400);
+a POST without it is stored without it, as the rows written before it existed.
+`id` must be a section of sections.json and `verdict` one of its mode (review: ok, change,
+question; accept: Works, Problem, question); a verdict that needs a text (all but ok and Works)
+with an empty one is refused (400); a text over MAX_TEXT characters is refused (413), never cut.
 --lan: also reachable from the owner's phone on the same local network. The server listens on
 every interface; a request from another machine needs the random key of this start, given once
 in the LAN link (?k=<key>) and kept in a cookie after that. No network found → loopback only.
@@ -20,6 +23,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import re
 import secrets
 import socket
 import sys
@@ -30,12 +34,14 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from review_common import COMMENTS, SECTIONS, SERVER, VERDICTS, BadInput, load_sections, read_comments
+from review_common import (COMMENTS, SECTIONS, SERVER, BadInput, load_sections, mode_of, needs_text,
+                           read_comments, verdicts)
 
 HOST = "127.0.0.1"
 ANY = "0.0.0.0"
 COOKIE = "review_key"
 MAX_TEXT = 20_000
+COMMENT_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 # room for MAX_TEXT characters at their longest JSON form (\uXXXX\uXXXX, 12 bytes) plus the rest
 MAX_BODY = 12 * MAX_TEXT + 10_000
 
@@ -146,28 +152,55 @@ class Handler(SimpleHTTPRequestHandler):
         text = text.strip()
         if len(text) > MAX_TEXT:  # refused, not cut: the page keeps the owner's text in its box
             return self._json(413, {"error": f"text over {MAX_TEXT} characters"})
-        if verdict not in VERDICTS:
-            return self._json(400, {"error": f"verdict must be one of {', '.join(VERDICTS)}"})
-        if not isinstance(sid, str) or sid not in self._section_ids():
-            return self._json(400, {"error": "unknown section id"})
+        error = self._comment_error(sid, verdict, text) or comment_id_error(data)
+        if error:
+            return self._json(400, {"error": error})
         row = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "id": sid,
                "verdict": verdict, "text": text}
-        line = (json.dumps(row, ensure_ascii=False) + "\n").encode("utf-8")
-        with self.lock, open(self.folder / COMMENTS, "ab+") as log:
-            # a last line cut by a crash gets its own end first, so it never swallows this row
-            if log.seek(0, os.SEEK_END) > 0:
-                log.seek(-1, os.SEEK_END)
-                if log.read(1) != b"\n":
-                    line = b"\n" + line
-            log.write(line)  # append mode: the write goes to the end whatever was read
+        if "comment_id" in data:
+            row["comment_id"] = data["comment_id"]
+        self._append(row)
         return self._json(200, row)
 
-    def _section_ids(self) -> set[str]:
-        # read at every POST: a rebuilt page needs no restart
+    def _append(self, row: dict) -> None:
+        line = (json.dumps(row, ensure_ascii=False) + "\n").encode("utf-8")
+        with self.lock, open(self.folder / COMMENTS, "ab+") as log:
+            log.write(end_of_cut_line(log) + line)  # append mode: the write goes to the end whatever was read
+
+    def _comment_error(self, sid, verdict, text: str) -> str | None:
+        """Why sections.json, read once now, refuses this comment; None when it takes it."""
+        data = self._sections()
+        if data is None or not isinstance(sid, str) or sid not in {s["id"] for s in data["sections"]}:
+            return "unknown section id"
+        mode = mode_of(data)
+        if verdict not in verdicts(mode):
+            return f"verdict must be one of {', '.join(verdicts(mode))}"
+        if needs_text(mode, verdict) and not text:
+            return f'"{verdict}" needs a text'
+        return None
+
+    def _sections(self) -> dict | None:
+        # read once at every POST: a rebuilt page needs no restart
         try:
-            return {s["id"] for s in load_sections(self.folder / SECTIONS)["sections"]}
+            return load_sections(self.folder / SECTIONS)
         except BadInput:
-            return set()
+            return None
+
+
+def end_of_cut_line(log) -> bytes:
+    """A newline when the last line was cut by a crash, so it never swallows the next row."""
+    if log.seek(0, os.SEEK_END) == 0:
+        return b""
+    log.seek(-1, os.SEEK_END)
+    return b"" if log.read(1) == b"\n" else b"\n"
+
+
+def comment_id_error(data: dict) -> str | None:
+    """Why the page's comment ID is refused; None when the field is absent or fits (null does not)."""
+    comment_id = data.get("comment_id")
+    if "comment_id" not in data or (isinstance(comment_id, str) and COMMENT_ID.fullmatch(comment_id)):
+        return None
+    return "comment_id must be 8-64 letters, digits or -"
 
 
 def cookie_name(server) -> str:

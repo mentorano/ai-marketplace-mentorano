@@ -9,7 +9,8 @@ argument-hint: ""
 **Language:** every user-facing line is in the user's language. Software terms stay in English,
 uninflected; commands, paths and errors are verbatim.
 
-Output: `~/.claude/captain/config.json` and `~/.claude/captain/notify.sh`. Nothing else changes.
+Output: `~/.claude/captain/config.json` and `~/.claude/captain/notify.sh`. Nothing else changes:
+the cleanup rule (section 6) is the owner's own `!` command; this skill only shows it.
 Asked only to add a dev target (the captain calls it so, or the user asks): run section 5 alone.
 
 ## 1. Detect
@@ -134,8 +135,9 @@ Use AskUserQuestion, one question per call, in the user's language. Mark the rec
 
 ## 4. Report
 
-Ten lines, in the user's language, then one line: "You can run the setup again with
+Eleven lines, in the user's language, then one line: "You can run the setup again with
 `/captain:captain-setup`."
+When the cleanup rule is missing (section 6), its `!` command follows in its own code block.
 
 ```
 Notifications: <msg-notify | command `<command>` | none>
@@ -147,6 +149,7 @@ New session on handoff: <Supacode tab | cmux tab | /clear by you | by terminal (
 `command` before rm/cp/mv: <yes | no>
 Session prefix: <`<prefix>` | none>
 Cowboy mode, tests: <at the merge | night shift>
+Rule for cleanup-run.py: <present | missing — run the command below>
 Files: ~/.claude/captain/config.json, ~/.claude/captain/notify.sh
 ```
 
@@ -166,3 +169,20 @@ user brings it up; added when the user asks or a captain run proposes an entry.
    (no scheme, user, host or `.git`); no origin → the absolute git common dir. The `id` takes the
    next free `DTS<n>` in the file. A changed `command` or `target` is a new entry.
 3. Report one line: "Dev target DTS<n>: `<command>` → `<target>` (<repo key>)."
+
+## 6. Cleanup rule (shown, never written)
+
+A captain run cleans its worktrees with `cleanup-run.py`; one allow rule in the owner's
+`~/.claude/settings.json` lets that run without a prompt in every run (captain
+`reference/health.md`, "The script" and "The user rule", has the rule, the command and why).
+`<clone>` is the marketplace clone, found as "The script" says, from this skill's base directory
+(`~/.claude/plugins/cache/<marketplace>/captain/<version>/skills/captain-setup`) and
+`~/.claude/plugins/known_marketplaces.json`. It names no version, so the rule is added once.
+
+1. `Read` `~/.claude/settings.json` and look for the exact string
+   `Bash(python3 '<clone>/plugins/captain/skills/captain/scripts/cleanup-run.py' --run-dir=*)`
+   in `permissions.allow`, `<clone>` filled in.
+2. Present → the report line says "present". Missing → "missing", and after the report the `!`
+   command from "Permission commands" (with `S=~/.claude/settings.json` and this rule), alone in
+   its own code block. Never write a `settings*.json` file, never through a hook or a script: the
+   owner runs the command himself.

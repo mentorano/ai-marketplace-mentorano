@@ -52,7 +52,7 @@
       "name": "captain",
       "source": "./plugins/captain",
       "description": "A coordinator for coding runs, with a time box only when the owner names one, shared as a team plugin — one main session that coordinates background subagents in git worktrees and does the light work (reads, git inspection, notes) itself, with Codex reviews first (Opus when Codex is not installed), a 15-minute health check, and destructive or outward actions queued for the user at the end of the run. Run /captain:captain-setup once first to choose notifications and quiet hours. Code and functionality only; not for production, devops or external writes beyond listed dev targets.",
-      "version": "0.33.0",
+      "version": "0.34.1",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",
@@ -93,7 +93,7 @@
       "name": "clean-code",
       "source": "./plugins/clean-code",
       "description": "Clean Code and Clean Architecture rules, source measurement, and logging for Python and TypeScript; the measurement also covers JavaScript and inline HTML scripts. Includes architecture-fundamentals for system decisions and reviews: business drivers, data ownership, runtime coupling, contextual style trade-offs, risks, ADRs and fitness functions.",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",
@@ -135,7 +135,7 @@
       "name": "utils",
       "source": "./plugins/utils",
       "description": "Small helpers for working with Claude Code — start a new background Claude Code session with Remote Control in the same repository and get its link, to continue from a phone or the web. Also a one-by-one pass over review findings that closes every decision before the final report. Also shares a claude.ai artifact with named people through the user's own Chrome, private, at Commenter by default. Also a self-review of an output just written (code, spec, plan, handoff), in the same context, before anyone acts on it. Also a local review page where the owner comments on two or more visible items section by section, also from a phone, and the comments come back as next steps.",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",
