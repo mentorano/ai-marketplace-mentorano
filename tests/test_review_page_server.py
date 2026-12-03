@@ -124,7 +124,7 @@ class ServerTest(Folder):
         self.assertEqual(self.post({"id": "PR2", "verdict": "question", "text": "which time zone?"})[0], 200)
         self.assertEqual(len((self.dir / "comments.jsonl").read_text(encoding="utf-8").splitlines()), 3)
 
-    def test_a_post_after_a_cut_last_line_is_kept_and_read(self):  # full r1 F5
+    def test_a_post_after_a_cut_last_line_is_kept_and_read(self):
         cut = '{"ts": "t0", "id": "LH2", "verdict": "question", "text": "'.encode("utf-8") + "é".encode("utf-8")[:1]
         (self.dir / "comments.jsonl").write_bytes(cut)
         self.assertEqual(self.post({"id": "LH1", "verdict": "ok"})[0], 200)
@@ -135,7 +135,7 @@ class ServerTest(Folder):
         self.assertTrue(out.startswith("Lines: 2\n"), out)
         self.assertIn("- L2 [new]", out)
 
-    def test_a_text_over_the_limit_is_refused_not_cut(self):  # full r1 F6
+    def test_a_text_over_the_limit_is_refused_not_cut(self):
         status, row = self.post({"id": "LH1", "verdict": "change", "text": "é" * (serve.MAX_TEXT + 1)})
         self.assertEqual(status, 413, row)
         self.assertFalse((self.dir / "comments.jsonl").exists())
@@ -154,7 +154,7 @@ class ServerTest(Folder):
         status, _ = self.request("GET", "/../secret.txt")
         self.assertEqual(status, 404)
 
-    def test_a_symlink_out_of_the_folder_is_not_followed(self):  # r1 F4
+    def test_a_symlink_out_of_the_folder_is_not_followed(self):
         secret = Path(self.tmp.name) / "secret.txt"
         secret.write_text("no", encoding="utf-8")
         (self.dir / "link.txt").symlink_to(secret)
@@ -220,7 +220,7 @@ class LanServerTest(Folder):
     def test_the_lan_url_carries_the_key(self):
         self.assertEqual(serve.lan_url(self.server), f"http://{self.LAN}:{self.port}/index.html?k={self.server.token}")
 
-    def test_find_lan_ip_falls_back_to_the_host_name_without_a_route(self):  # full r2 F1
+    def test_find_lan_ip_falls_back_to_the_host_name_without_a_route(self):
         from unittest import mock
 
         class NoRoute:

@@ -44,7 +44,8 @@ An item is skipped when:
 - a process of the current user has its working directory inside the worktree (busy), or that
   cannot be told: `ps` failed, or the cwd of a live pid could not be read (macOS: one `lsof`
   call, Linux: /proc/<pid>/cwd; 10 s timeout per call; this script and its parent do not
-  count; a pid that ended meanwhile is ignored);
+  count; a pid that ended meanwhile, also one left as a zombie, is ignored, but not a Linux
+  zombie whose other threads run on);
 - its branch is not merged into the run's feature branch, its base branch or
   origin/<default> (the branch itself does not count);
 - its writer is still running: its row of the run.md `## Agents` table has `notified` other
@@ -458,7 +459,7 @@ def stderr_line(result: subprocess.CompletedProcess) -> str:
     return text.splitlines()[0] if text else f"exit {result.returncode}"
 
 
-def alive(pid: int) -> bool:
+def pid_exists(pid: int) -> bool:
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -466,6 +467,31 @@ def alive(pid: int) -> bool:
     except OSError:  # PermissionError: it exists, under another user
         return True
     return True
+
+
+def running(pid: int) -> bool:
+    """The pid exists and is not a zombie: a process that ended between ps and the cwd lookup
+    stays a zombie until its parent reaps it, has no cwd, and works in no worktree."""
+    if not pid_exists(pid):
+        return False
+    try:
+        result = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True,
+                                text=True, errors="replace", timeout=PROCESS_TIMEOUT)
+    except (subprocess.TimeoutExpired, OSError):
+        return True  # cannot tell: the caller keeps the check incomplete
+    state = result.stdout.strip()
+    if not state:  # no row: reaped since the first look, unless the pid is still there
+        return pid_exists(pid)
+    return not zombie_without_threads(state) or proc_threads_left(pid)
+
+
+def proc_threads_left(pid: int) -> bool:
+    """Linux: more than one entry in /proc/<pid>/task means the main thread ended while other
+    threads run on, so the process still works where they do."""
+    try:
+        return len(os.listdir(f"/proc/{pid}/task")) > 1
+    except OSError:
+        return False
 
 
 def user_processes() -> tuple[dict[int, str], str | None]:
@@ -482,16 +508,24 @@ def user_processes() -> tuple[dict[int, str], str | None]:
     if result.returncode != 0:
         return {}, f"ps failed: {stderr_line(result)}"
     uid, own = os.getuid(), {os.getpid(), os.getppid()}
-    found: dict[int, str] = {}
-    for line in result.stdout.splitlines():
-        parts = line.split(None, 3)
-        if len(parts) < 3 or not parts[0].isdigit() or not parts[1].isdigit():
-            continue
-        pid = int(parts[0])
-        if int(parts[1]) != uid or pid in own or parts[2].startswith("Z"):
-            continue  # a zombie has no cwd to read
-        found[pid] = os.path.basename(parts[3].strip()) if len(parts) > 3 else "?"
-    return found, None
+    rows = (process_row(line, uid, own) for line in result.stdout.splitlines())
+    return dict(row for row in rows if row), None
+
+
+def process_row(line: str, uid: int, own: set[int]) -> tuple[int, str] | None:
+    """(pid, command) of one `ps` line that may hold a cwd to check; None for any other line."""
+    parts = line.split(None, 3)
+    if len(parts) < 3 or not parts[0].isdigit() or not parts[1].isdigit():
+        return None
+    pid = int(parts[0])
+    if int(parts[1]) != uid or pid in own or zombie_without_threads(parts[2]):
+        return None
+    return pid, os.path.basename(parts[3].strip()) if len(parts) > 3 else "?"
+
+
+def zombie_without_threads(state: str) -> bool:
+    """A zombie has no cwd to read; Linux "Zl" has threads left that still run."""
+    return state.startswith("Z") and "l" not in state
 
 
 def cwds_from_lsof(pids: list[int]) -> tuple[dict[int, str], str | None]:
@@ -514,7 +548,7 @@ def cwds_from_lsof(pids: list[int]) -> tuple[dict[int, str], str | None]:
         elif line.startswith("n") and pid is not None:
             cwds.setdefault(pid, line[1:])
     for pid in pids:
-        if pid not in cwds and alive(pid):
+        if pid not in cwds and running(pid):
             return cwds, f"lsof gave no cwd for pid {pid} ({stderr_line(result)})"
     return cwds, None
 
@@ -527,7 +561,7 @@ def cwds_from_proc(pids: list[int]) -> tuple[dict[int, str], str | None]:
         try:
             cwds[pid] = os.readlink(f"/proc/{pid}/cwd")
         except OSError as problem:
-            if error is None and alive(pid):
+            if error is None and running(pid):
                 error = f"cwd of pid {pid}: {problem}"
     return cwds, error
 

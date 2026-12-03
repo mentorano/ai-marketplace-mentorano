@@ -446,6 +446,20 @@ class CleanupRunTest(CleanupCase):
         self.assertIn(f"process check incomplete: lsof gave no cwd for pid {process.pid}",
                       found["clean"])
 
+    def test_a_pid_that_became_a_zombie_after_the_listing_is_ignored(self):
+        zombie = subprocess.Popen(["true"])  # never waited for until the end: it stays a zombie
+        self.addCleanup(zombie.wait)
+        deadline = time.monotonic() + 10
+        while subprocess.run(["ps", "-o", "stat=", "-p", str(zombie.pid)], capture_output=True,
+                             text=True).stdout.strip()[:1] != "Z":
+            self.assertLess(time.monotonic(), deadline, "the child never became a zombie")
+            time.sleep(0.01)
+        self.env.update(REAL_PS=shutil.which("ps"))
+        self.stub("ps", 'case "$*" in *-p*) exec "$REAL_PS" "$@";; esac\n'
+                        f"echo '{zombie.pid} {os.getuid()} S true'\n")
+        found = self.lines()
+        self.assertTrue(found["clean"].startswith("REMOVED "), found["clean"])
+
     def test_an_ended_pid_and_another_users_pid_are_ignored(self):
         ended = next(pid for pid in range(4_000_000, 4_001_000) if not pid_exists(pid))
         self.stub("ps", f"echo '{ended} {os.getuid()} S sleep'\necho '1 0 Ss init'\n")
@@ -887,6 +901,53 @@ class TreeHelpersTest(unittest.TestCase):
             self.assertEqual(second, (str(base / "run" / "worktree-logs" / "w-2"), None))
             self.assertEqual((base / "run" / "worktree-logs" / "w" / "x.log").read_text(), "one")
             self.assertEqual((base / "run" / "worktree-logs" / "w-2" / "x.log").read_text(), "two")
+
+
+class RunningTest(unittest.TestCase):
+    """A pid missing from the cwd lookup counts only while it still runs."""
+
+    def test_a_live_pid_runs(self):
+        self.assertTrue(load_cleanup().running(os.getpid()))
+
+    def test_a_zombie_reaped_between_the_two_checks_does_not_run(self):
+        cleanup = load_cleanup()
+        no_row = subprocess.CompletedProcess(["ps"], 1, "", "")
+        with mock.patch.object(cleanup.os, "kill", side_effect=[None, ProcessLookupError()]), \
+                mock.patch.object(cleanup.subprocess, "run", return_value=no_row):
+            self.assertFalse(cleanup.running(4_000_001))
+
+    def zombie_leader(self, state: str, tasks) -> bool:
+        """running() of a pid whose ps state is `state` and whose /proc task list is `tasks`."""
+        cleanup = load_cleanup()
+        row = subprocess.CompletedProcess(["ps"], 0, f"{state}\n", "")
+        with mock.patch.object(cleanup.os, "kill", return_value=None), \
+                mock.patch.object(cleanup.subprocess, "run", return_value=row), \
+                mock.patch.object(cleanup.os, "listdir", side_effect=tasks):
+            return cleanup.running(4_000_001)
+
+    def test_a_zombie_leader_with_threads_left_still_runs(self):
+        self.assertTrue(self.zombie_leader("Zl", FileNotFoundError("no /proc")))
+        self.assertTrue(self.zombie_leader("Z", [["4000001", "4000002"]]))
+
+    def test_a_zombie_with_no_thread_left_does_not_run(self):
+        self.assertFalse(self.zombie_leader("Z", FileNotFoundError("no /proc")))
+        self.assertFalse(self.zombie_leader("Z+", [["4000001"]]))
+
+    def test_the_listing_keeps_a_zombie_leader_with_threads_and_drops_a_plain_zombie(self):
+        cleanup = load_cleanup()
+        uid = os.getuid()
+        listing = subprocess.CompletedProcess(
+            ["ps"], 0, f"4000001 {uid} Zl java\n4000002 {uid} Z sh\n4000003 {uid} S sleep\n", "")
+        with mock.patch.object(cleanup.subprocess, "run", return_value=listing):
+            found, error = cleanup.user_processes()
+        self.assertIsNone(error)
+        self.assertEqual(sorted(found), [4000001, 4000003])
+
+    def test_a_pid_ps_cannot_read_still_runs(self):
+        cleanup = load_cleanup()
+        with mock.patch.object(cleanup.os, "kill", return_value=None), \
+                mock.patch.object(cleanup.subprocess, "run", side_effect=OSError("no ps")):
+            self.assertTrue(cleanup.running(4_000_001))
 
 
 class ProcCwdTest(unittest.TestCase):

@@ -317,6 +317,15 @@ has no hook on a plugin install or update, so nothing could renew a versioned ru
 with its `created.jsonl` and `run.md`, a `..` segment and any unknown or abbreviated argument. A
 0.34.0 rule can be removed.
 
+Since 0.35.0 a handoff (R21) sweeps what the old session still holds open before its owner line
+(`reference/handoff.md` § Sweep): it stops its subagents that sent their final report but are
+still listed as running, and its own background tasks (the `## Timers` ones stay for the
+successor). A runner stops the run's leftover processes by the R14 match, but not one the run
+still uses: the server of a review page whose round is open, or a process of an agent that has
+not reported. Anything else that runs, such as another session's browser or your own `!`
+command, is listed with whose it is and left alone. The owner line then says "nothing of this
+session is running", or names what is left.
+
 Since 0.10.0 the captain runs the merges itself: `git merge --no-ff` of a reviewed agent branch,
 `git merge --abort`, and `git commit --no-edit` after an agent resolved the conflicts. The
 auto-mode classifier denied agents' reviewed merges too often. `hooks/guard.py` checks these

@@ -312,7 +312,7 @@ At a task or merge boundary with context at or above `context_threshold` (config
 main writes and self-reviews (SV1) the handoff (template; status only in §2), a
 `captain:runner` the kickoff. A tab
 successor (`successor_terminal`, or detected): a runner runs `scripts/successor-tab.py`
-(TAB-OK: a shell ran); main stops after its STARTED and ACK. `hooks/handoff_at_boundary.py`
+(TAB-OK: a shell ran); after STARTED main sweeps, ACKs, stops. `hooks/handoff_at_boundary.py`
 holds the next writer dispatch once at the threshold. Steps, `/captain resume`:
 `reference/handoff.md`.
 **Why:** every turn re-reads the whole window; long 400–650k sessions cost the most.

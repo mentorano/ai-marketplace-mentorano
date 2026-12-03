@@ -35,6 +35,10 @@ INSIDE_TASK = re.compile(r"review|ревю|ревизи|verif|верифи|vote|
                          r"merge|слей|слив|conflict|конфликт|resolv|разреш|clean|почист|diagnos|диагно|"
                          r"recon|разузна|bootstrap", re.IGNORECASE)
 SESSION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
+FIRST_SWEEP = ("the § Sweep steps 1-3 of reference/handoff.md (TaskStop subagents that reported but still run "
+               "and this session's own background tasks, not the ## Timers ones; a `captain:runner` stops only "
+               "the run's R14-matched processes that nothing open still uses (not `kept: owner`, not an open "
+               "review page's server, not an unreported agent's) and lists the rest, never stopping them)")
 
 
 def state_dir() -> Path:
@@ -122,7 +126,8 @@ def main() -> None:
             f"[handoff gate, R21] You are about to start a NEW task ('{description}') with ~{k}k tokens of "
             f"context (threshold {threshold // 1000}k). Every turn re-reads the whole context. Do NOT start it "
             "here. Instead: make sure no agent is running without a recorded hand-back and no merge is staged, "
-            "an agent has committed and pushed the finished work (R5), then follow reference/handoff.md: write "
+            "an agent has committed and pushed the finished work (R5), then " + FIRST_SWEEP + ", then follow "
+            "reference/handoff.md: write "
             "the self-contained handoff to tmp/captain/<run>/, self-review it (How step 2: the skill "
             "`utils:self-review` against decisions.md, run.md and queue.md, then its `Self-review (SV1):` "
             "line), and " + successor_steps(where, k) +
@@ -138,16 +143,18 @@ def successor_steps(where: str, k: int) -> str:
         return ("follow § Successor terminal there (Supacode or cmux: set in the config or detected): write no "
                 "kickoff yet and launch no agent; `ListAgents` gives this session's name; a `captain:runner` "
                 "runs `scripts/successor-tab.py --dir --handoff --from --name`; on TAB-OK wait up to 3 minutes "
-                "for the successor's STARTED message, check its pwd, reply ACK with any owner words since the "
-                "handoff, end your timers (CronDelete, TaskStop for fallback sleeps), tell the owner one line "
-                f"\"Context is {k}k — handoff at <path>; successor <name> confirmed in <pwd>; this tab can be "
-                "closed\", then stop. TERMINAL-NONE, FAILED (TAB-DEAD: nothing ran in the tab; the script "
+                "for the successor's STARTED message, check its pwd, run the § Sweep steps 1-3 again, reply ACK "
+                "with any owner words since the handoff, end your timers (CronDelete, TaskStop for fallback "
+                f"sleeps), tell the owner one line \"Context is {k}k — handoff at <path>; successor <name> "
+                "confirmed in <pwd>; nothing of this session is running; this tab can be closed\" (or what is left "
+                "and whose it is), then stop. TERMINAL-NONE, FAILED (TAB-DEAD: nothing ran in the tab; the script "
                 "closed it, or with closed=no give the owner the close command) or no STARTED → (once a tab "
                 f"exists, a STAND-DOWN to it first) the /clear steps with the kickoff at {where}. A STAND-DOWN "
                 "that is not reachable means no successor exists: no retry, no more waiting.")
     return (f"have a `captain:runner` write the successor's kickoff to {where}; the kickoff-on-clear hook "
-            f"injects it after /clear. Tell the owner one line: \"Context is {k}k — handoff at <path>; type "
-            "/clear, then `/captain resume`\"; then stop.")
+            f"injects it after /clear. Run the § Sweep again. Tell the owner one line: \"Context is {k}k — "
+            "handoff at <path>; type /clear, then `/captain resume`; nothing of this session is running except "
+            "the run's timers\" (or what is left and whose it is); then stop.")
 
 
 if __name__ == "__main__":

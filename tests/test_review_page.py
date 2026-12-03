@@ -235,7 +235,7 @@ class CommentsReportTest(Folder):
         self.assertIn("## No section", out)
         self.assertIn("'ZZ9'", out)
 
-    def test_a_line_still_being_written_is_left_for_the_next_read(self):  # r1 F1
+    def test_a_line_still_being_written_is_left_for_the_next_read(self):
         done = json.dumps({"ts": "t1", "id": "LH1", "verdict": "ok", "text": ""}, ensure_ascii=False)
         half = json.dumps({"ts": "t2", "id": "LH2", "verdict": "ok", "text": ""}, ensure_ascii=False)
         (self.dir / "comments.jsonl").write_text(done + "\n" + half, encoding="utf-8")
@@ -244,7 +244,7 @@ class CommentsReportTest(Folder):
         self.assertIn("- L1 [new] t1 **ok**", out)  # no --since: every row is new
         self.assertNotIn("t2", out)
 
-    def test_a_multibyte_character_cut_mid_write_does_not_break_the_read(self):  # r2 F2
+    def test_a_multibyte_character_cut_mid_write_does_not_break_the_read(self):
         done = json.dumps({"ts": "t1", "id": "LH1", "verdict": "ok", "text": ""}, ensure_ascii=False)
         tail = '{"ts": "t2", "id": "LH2", "verdict": "question", "text": "'.encode("utf-8") + "é".encode("utf-8")[:1]
         (self.dir / "comments.jsonl").write_bytes(done.encode("utf-8") + b"\n" + tail)

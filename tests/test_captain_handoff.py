@@ -150,6 +150,10 @@ class BoundaryHookTest(HookCase):
         self.assertIn("/captain resume", reason)
         self.assertIn("self-review it (How step 2: the skill `utils:self-review` against decisions.md, "
                       "run.md and queue.md, then its `Self-review (SV1):` line)", reason)
+        self.assertIn("then the § Sweep steps 1-3", reason)
+        self.assertIn("(not `kept: owner`, not an open review page's server, not an unreported agent's)", reason)
+        self.assertLess(reason.index("then the § Sweep steps 1-3"), reason.index("write the self-contained handoff"),
+                        "the first sweep runs before the handoff is written")
         self.assertIsNone(self.denial(self.dispatch(tr)), "the same dispatch goes through on retry")
         self.assertIsNotNone(self.denial(self.dispatch(tr, description="Implement ZD4: the import page")),
                              "another task is held again")
@@ -175,6 +179,9 @@ class BoundaryHookTest(HookCase):
                        "TAB-DEAD", "closed=no", "not reachable"):
             self.assertIn(needle, reason)
         self.assertNotIn("type /clear", reason)
+        self.assertLess(reason.index("run the § Sweep steps 1-3 again"), reason.index("reply ACK"),
+                        "this run's processes are stopped before the successor owns the run")
+        self.assertIn("confirmed in <pwd>; nothing of this session is running; this tab can be closed", reason)
         self.assertIn("STAND-DOWN to it first) the /clear steps with the kickoff at "
                       "`~/.claude/kickoffs/proj-captain.md`", reason, "the fallback keeps the kickoff")
 
@@ -231,6 +238,15 @@ class BoundaryHookTest(HookCase):
                 self.assertIn("`~/.claude/kickoffs/proj-captain.md`", reason)
                 self.assertIn("type /clear, then `/captain resume`", reason)
                 self.assertNotIn("Supacode", reason)
+
+    def test_the_clear_path_sweeps_again_before_the_owner_line(self):
+        self.captain_mode()
+        self.config(successor_terminal="none")
+        reason = self.held_reason()
+        self.assertLess(reason.index("Run the § Sweep again"), reason.index("Tell the owner one line"))
+        self.assertIn("type /clear, then `/captain resume`; nothing of this session is running except the run's "
+                      "timers\"", reason)
+        self.assertIn("(or what is left and whose it is)", reason)
 
     def test_none_or_an_unknown_value_means_clear_even_in_supacode(self):
         for value in ("none", "tmux", "", 1, None):

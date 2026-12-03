@@ -10,6 +10,7 @@ may happen.
 - [When](#when)
 - [How](#how)
 - [Successor terminal](#successor-terminal)
+- [Sweep](#sweep)
 - [Session name](#session-name)
 - [Handoff template](#handoff-template)
 - [Kickoff template](#kickoff-template)
@@ -50,7 +51,7 @@ not as state.
 1. [ ] An agent commits and pushes the finished work through the R5 gate; running agents have
    reported; no merge is staged. A UI group's commits the push gate holds back (no passed UI
    check, `reference/ui-check.md`) are committed, not pushed, and listed in the handoff with
-   their SHAs and reason.
+   their SHAs and reason. Then the [Sweep](#sweep), its steps 1-3.
 2. [ ] Main writes the handoff with `Write` to `./tmp/captain/<run>/handoff-<YYYYMMDD-HHMM>.md`
    from the template below. SELF-CONTAINED: every decision, ruling and lesson from the run's
    earlier handoff that still stands is carried forward, shortened, so the successor reads only
@@ -87,8 +88,9 @@ not as state.
 3. [ ] A `captain:runner` writes the kickoff (template below) to `~/.claude/kickoffs/<session
    name>.md`, and ONLY there. Main gives it the kickoff text and the name; the runner needs a
    `Write` permission for `~/.claude/kickoffs/` (R15 step 3: the owner's `!` command, once).
-4. [ ] Tell the owner one line, in the owner's language, then stop:
-   "Context is Nk — handoff at <path>; type /clear, then `/captain resume`".
+4. [ ] The [Sweep](#sweep) once more, then tell the owner one line, in the owner's language,
+   with its step 4, then stop: "Context is Nk — handoff at <path>; type /clear, then
+   `/captain resume`; nothing of this session is running except the run's timers".
 5. The owner types `/clear`, then `/captain resume`. The kickoff hook injects the file and moves
    it to `~/.claude/kickoffs/kickoff-used/`; the owner's message starts the turn.
 
@@ -182,11 +184,14 @@ With a Supacode or cmux tab, after steps 1-2 and instead of steps 3-5:
    Every fallback after a tab was opened (TAB-OK, TAB-ELSEWHERE or TAB-DEAD) sends that STAND-DOWN FIRST,
    before the `/clear` steps: after `/clear` this session no longer knows the successor. Every
    STARTED that still arrives before then gets the same STAND-DOWN.
-5. [ ] `SendMessage` NEW: `ACK <NEW>`, then every owner instruction given since the handoff was
-   written (mode, box, „I am away“), verbatim. End every timer in `run.md` `## Timers`
-   (`CronDelete` per job id, `TaskStop` per fallback `sleep` task id, the step-4 sleep too). Tell
-   the owner one line, in the owner's language, then stop: "Context is Nk — handoff at <path>;
-   successor <NEW> confirmed in <pwd>; this tab can be closed".
+5. [ ] The [Sweep](#sweep) steps 1-3, BEFORE the ACK: the successor launches nothing until the
+   ACK, so every `## Processes` row is still this session's; after the ACK a new row is the
+   successor's. Then `SendMessage` NEW: `ACK <NEW>`, then every owner instruction given since
+   the handoff was written (mode, box, „I am away“), verbatim. End every timer in `run.md`
+   `## Timers` (`CronDelete` per job id, `TaskStop` per fallback `sleep` task id, the step-4
+   sleep too). Tell the owner one line, in the owner's language, with the sweep's step 4, then
+   stop: "Context is Nk — handoff at <path>; successor <NEW> confirmed in <pwd>; nothing of this
+   session is running; this tab can be closed".
 
 The tab command is pure ASCII and all free text lives in the prompt file: Supacode's `-i`
 double-encodes UTF-8, so a non-ASCII prompt (Cyrillic text, an em dash) arrives garbled (probe 2026-10-02).
@@ -219,6 +224,59 @@ the marker, TAB-DEAD and the close of that tab. A Supacode build that fails `tab
 case: a Supacode whose Ghostty contains commit `a177ba90a` (upstream, or a fork that
 carries that fix); the script then prints `FAILED SUPACODE-ERROR`. On any
 other build, and with cmux, the marker is the only guard.
+
+## Sweep
+
+What this session still holds open is stopped, or named with whose it is: steps 1-3 in How
+step 1, before the handoff is written, and the sweep again before the owner line, in How step 4
+(the `/clear` path, also as a fallback from a tab) and in Successor terminal step 5. Main runs
+steps 1, 2 and 4 itself; a `captain:runner` runs step 3.
+
+1. [ ] **Subagents.** `ListAgents` (load it with `ToolSearch` when deferred), its subagents of
+   this session. Each one that is not `completed`:
+   - its final report has arrived (its `run.md` `## Agents` row says `notified: yes`; a runner
+     with no row: its completion notification is in this window) → `TaskStop` with its task
+     id (from the row, or from the launch result). It is idle work left behind, e.g.
+     „waiting on its own background work“ (`reference/health.md` § Leftover processes);
+   - no final report (an interim hand-back does not count) → an open operation: wait for it,
+     or name it in the handoff ([Never mid-operation](#never-mid-operation)).
+   Step 3's runner is a subagent too: after its report, this step once more.
+2. [ ] **Own background tasks.** `TaskStop` every background task this session started that
+   still runs: the task id of each of its `run_in_background` calls, also one missing from
+   `run.md` `## Timers` (a forgotten `sleep`; a `Monitor` or a `tail -f`, which R1 forbids
+   main, if one ran anyway). Left running: the timers in `## Timers`, which Successor terminal
+   step 5 or `/captain resume` handles, and the `sleep 180` of Successor terminal step 4 until
+   its step 5 (on a fallback to the `/clear` steps, this sweep stops it). A `!` command the
+   owner sent to the background is the owner's: never stopped; one that still runs is named in
+   step 4.
+3. [ ] **Processes.** A `captain:runner` runs the R14 check of `reference/health.md`
+   § Leftover processes. First every `run.md` `## Processes` row by its own PID
+   (`command ps -o pid,lstart,command -p <PID>` and the `lsof` working directory), whatever its
+   command, since the pattern may miss a recorded server; then the `ps` pattern there for every
+   other match, with the `lsof` working directory of each. It stops only what the R14 match
+   proves is this run's: a `## Processes` row whose PID, start time and working directory all
+   match. Never stopped: a `kept: owner` row, and a row the run still uses: the server of a
+   review page whose round has not ended (`reference/review-page.md` § Next round and stop),
+   or a row of an agent with no final report (step 1, an open operation, e.g. a UI check's
+   server runner before `stop` or `keep`). Such a row stays in `## Processes` for the
+   successor. Every other match (another session's browser, the owner's server) it lists with
+   PID, start time, working directory and command, and leaves alone: never stopped. Its
+   report, one line per match: `STOPPED`, `KEPT` or `NOT-OURS`, then PID, start time, working
+   directory, command.
+4. [ ] **Owner line.** The final owner line says "nothing of this session is running" (the `/clear`
+   path: "nothing of this session is running except the run's timers", since the `## Timers`
+   timers stay for `/captain resume`), or lists what is left and whose it is, e.g. "the
+   agent-browser from 17:05 (<cwd>) is not this run's — not stopped", "your command `<command>`
+   is still running", "the `kept: owner` server on :5173 stays", "the review page stays open
+   for the successor".
+
+**Why (03.12.2026):** after the successor confirmed, the owner still saw a shell and an agent in
+the old tab. The agent, a browser-check runner, had sent its final report and its row said
+`notified: yes`, so the How step 1 check passed; the harness still listed it as waiting on its
+own background work, and main stopped it only when the owner asked. The shell list mixed the
+owner's finished `!` push with the fallback `sleep` of Successor terminal step 4, and nothing
+said which entries were still the session's. A headless browser of another session ran too: the
+old session rightly left it alone, but said so only when asked.
 
 ## Session name
 

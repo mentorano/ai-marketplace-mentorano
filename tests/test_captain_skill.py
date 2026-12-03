@@ -2390,10 +2390,10 @@ class GeminiPanelTextTest(unittest.TestCase):
 
     def test_versions_match(self):
         plugin = json.loads(read_text(PLUGIN_DIR / ".claude-plugin" / "plugin.json"))
-        self.assertEqual("0.34.1", plugin["version"])  # bumped when the cleanup rule lost its version
+        self.assertEqual("0.35.0", plugin["version"])  # bumped when a handoff began to sweep what it left running
         manifest = json.loads(read_text(ROOT / ".claude-plugin" / "marketplace.json"))
         entry = next(p for p in manifest["plugins"] if p["name"] == "captain")
-        self.assertEqual("0.34.1", entry["version"])
+        self.assertEqual("0.35.0", entry["version"])
 
     def test_consensus_md_follows_the_effective_panel(self):
         text = self.flat(self.CONSENSUS_MD)
@@ -3473,6 +3473,104 @@ class OwnerDecisionsHandoffTextTest(unittest.TestCase):
         self.assertIn("a recorded decision is settled (reopened only on new evidence or by the owner); "
                       "only owner or permanent ones outlive the run", skill)
         self.assertIn("denial is final; a classifier one only for that action in this run", skill)
+
+
+class HandoffSweepTest(unittest.TestCase):
+    """Captain 0.35.0: before the owner line a handoff stops what the session still holds open
+    (subagents that reported but still run, its own background tasks, the run's processes) and
+    names what is left and whose it is."""
+
+    HANDOFF_MD = SKILL_DIR / "reference" / "handoff.md"
+    OWNER_SAYS_NOTHING_RUNS = "nothing of this session is running"
+
+    @staticmethod
+    def flat(text: str) -> str:
+        return " ".join(text.split())
+
+    def part(self, start: str, end: str) -> str:
+        text = self.flat(read_text(self.HANDOFF_MD))
+        body = text.split(start, 1)[1]
+        return body.split(end, 1)[0]
+
+    def sweep(self) -> str:
+        return self.part("## Sweep ", "## Session name")
+
+    def test_how_sweeps_before_the_handoff_and_before_the_clear_owner_line(self):
+        how = self.part("## How ", "## Successor terminal")
+        self.assertLess(how.index("Then the [Sweep](#sweep), its steps 1-3."),
+                        how.index("2. [ ] Main writes the handoff"))
+        step_4 = how.split("4. [ ] ", 1)[1].split("5. The owner types", 1)[0]
+        self.assertLess(step_4.index("The [Sweep](#sweep) once more"), step_4.index('"Context is Nk'))
+        self.assertIn(f"`/captain resume`; {self.OWNER_SAYS_NOTHING_RUNS} except the run's timers\"", step_4)
+
+    def test_the_successor_terminal_sweeps_before_the_ack_and_the_owner_line(self):
+        step_5 = self.part("## Successor terminal ", "The tab command is pure ASCII").split("5. [ ] ", 1)[1]
+        sweep, ack = step_5.index("The [Sweep](#sweep) steps 1-3, BEFORE the ACK"), step_5.index("`ACK <NEW>`")
+        self.assertLess(sweep, ack)
+        self.assertLess(ack, step_5.index('"Context is Nk'))
+        self.assertIn(f"confirmed in <pwd>; {self.OWNER_SAYS_NOTHING_RUNS}; this tab can be closed\"", step_5)
+
+    def test_a_reported_subagent_still_listed_as_running_is_stopped(self):
+        # the incident: a runner's row said `notified: yes`, the harness still listed it as running
+        subagents = self.sweep().split("1. [ ] **Subagents.**", 1)[1].split("2. [ ] ", 1)[0]
+        stopped = subagents.split("→", 1)[0]
+        self.assertIn("`notified: yes`", stopped)
+        self.assertIn("`TaskStop` with its task id (from the row, or from the launch result)",
+                      subagents.split("→", 1)[1].split("- no final report", 1)[0])
+        self.assertIn("no final report (an interim hand-back does not count) → an open operation", subagents)
+        self.assertIn("Step 3's runner is a subagent too: after its report, this step once more.", subagents)
+
+    def test_the_step_4_sleep_runs_until_step_5_and_timers_are_left(self):
+        own = self.sweep().split("2. [ ] **Own background tasks.**", 1)[1].split("3. [ ] ", 1)[0]
+        self.assertIn("also one missing from `run.md` `## Timers`", own)
+        self.assertIn("Left running: the timers in `## Timers`", own)
+        self.assertIn("the `sleep 180` of Successor terminal step 4 until its step 5 (on a fallback to the "
+                      "`/clear` steps, this sweep stops it)", own)
+        self.assertIn("A `!` command the owner sent to the background is the owner's: never stopped", own)
+        step_5 = self.part("## Successor terminal ", "The tab command is pure ASCII").split("5. [ ] ", 1)[1]
+        self.assertIn("the step-4 sleep too", step_5)
+
+    def test_a_process_of_another_session_is_reported_never_stopped(self):
+        processes = self.sweep().split("3. [ ] **Processes.**", 1)[1].split("4. [ ] ", 1)[0]
+        self.assertIn("A `captain:runner` runs the R14 check", processes)
+        self.assertLess(processes.index("First every `run.md` `## Processes` row by its own PID"),
+                        processes.index("then the `ps` pattern there for every other match"),
+                        "a recorded server outside the pattern is still found")
+        self.assertIn("It stops only what the R14 match proves is this run's", processes)
+        self.assertIn("Never stopped: a `kept: owner` row, and a row the run still uses: the server of a review "
+                      "page whose round has not ended", processes)
+        self.assertIn("or a row of an agent with no final report (step 1, an open operation", processes)
+        self.assertIn("(another session's browser, the owner's server) it lists with PID, start time, working "
+                      "directory and command, and leaves alone: never stopped", processes)
+        self.assertIn("`STOPPED`, `KEPT` or `NOT-OURS`", processes)
+        owner = self.sweep().split("4. [ ] **Owner line.**", 1)[1]
+        self.assertIn(f"\"{self.OWNER_SAYS_NOTHING_RUNS}\" (the `/clear` path: \"{self.OWNER_SAYS_NOTHING_RUNS} "
+                      "except the run's timers\", since the `## Timers` timers stay for `/captain resume`), or "
+                      "lists what is left and whose it is", owner)
+
+    def test_the_sweep_is_in_the_contents_and_carries_its_why(self):
+        text = read_text(self.HANDOFF_MD)
+        self.assertIn("- [Sweep](#sweep)", text)
+        self.assertIn("**Why (03.12.2026):**", self.flat(text).split("## Sweep ", 1)[1])
+        self.assertIn("after STARTED main sweeps, ACKs, stops.", self.flat(read_text(SKILL_MD)))
+
+    def test_the_sweep_calls_of_main_pass_the_audit(self):
+        calls = [("ListAgents", {}),
+                 ("TaskStop", {"task_id": "a-chk"}),
+                 ("TaskStop", {"task_id": "b-sleep"}),
+                 ("Agent", {"subagent_type": "captain:runner", "description": "handoff sweep: R14 check",
+                            "prompt": "Run the R14 check of reference/health.md over run.md ## Processes."}),
+                 ("Bash", {"command": "command ps -axo pid,lstart,command"}),
+                 ("TaskStop", {"task_id": "c-runner"}),
+                 ("SendMessage", {"to": "proj-captain-r2", "message": "ACK proj-captain-r2"}),
+                 ("CronDelete", {"id": "health-1"}),
+                 ("TaskStop", {"task_id": "d-step4-sleep"})]
+        lines = "".join(json.dumps(assistant(ts, name, tool_input)) + "\n"
+                        for ts, (name, tool_input) in enumerate(calls, 1))
+        result = subprocess.run([sys.executable, str(AUDIT), "--repo", "/repo", "-"], input=lines,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, EXIT_CLEAN, result.stdout + result.stderr)
+        self.assertEqual(violation_lines(result.stdout), [])
 
 
 class ReviewPageSkillTest(unittest.TestCase):
