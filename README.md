@@ -23,6 +23,26 @@ To work on the marketplace itself, point Claude Code at a local clone instead:
 /plugin marketplace add <path-to-your-clone>
 ```
 
+### Default branch moved to `master`
+
+On 2026-12-03 the default branch moved from `main` to `master`, and `main` was
+deleted. A clone made before that date still tracks `origin/main`, so its
+updates fail. Claude Code keeps its own clone of each marketplace in
+`~/.claude/plugins/marketplaces/<marketplace-name>/`. Fix that clone, and any
+other clone of this repository, once:
+
+```bash
+git fetch --prune origin
+git branch -m main master
+git branch -u origin/master master
+git remote set-head origin -a
+git pull --ff-only
+```
+
+If `git branch -m` says that `master` already exists, run `git switch master`
+and `git branch -d main` instead. Then run `/plugin marketplace update` and
+restart Claude Code.
+
 ## Plugins
 
 ### 3amigos
