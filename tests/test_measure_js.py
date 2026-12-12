@@ -34,6 +34,8 @@ def load_measure():
 
 measure = load_measure()
 import html_scripts  # noqa: E402  (measure.py put the skill directory on sys.path)
+import typescript  # noqa: E402
+from unittest import mock  # noqa: E402
 
 if not TS_READY:
     print(f"test_measure_js: parser tests skipped — {SKIP_REASON}", file=sys.stderr)
@@ -63,7 +65,7 @@ def run_cli(*args, env=None):
 
 class LanguageTest(unittest.TestCase):
     def test_javascript_and_html_files_are_measured(self):
-        for name in ("a.js", "a.mjs", "a.cjs", "a.jsx", "A.JS"):
+        for name in ("a.js", "a.mjs", "a.cjs", "a.jsx", "A.JS", "Code.gs"):
             self.assertEqual(measure.language_of(Path(name)), "js", name)
         self.assertEqual(measure.language_of(Path("page.html")), "html")
 
@@ -109,19 +111,85 @@ class JavaScriptMeasurementTest(unittest.TestCase):
                 "complexBranches": (10, 11, 9, 1, 2),
                 "Widget.constructor": (23, 3, 1, 1, 0),
                 "Widget.label": (27, 3, 2, 1, 0),
-                "anonymous": (32, 8, 1, 0, 0),
+                "<main>": (32, 8, 1, 0, 0),
                 "inner": (35, 3, 1, 0, 0),
             },
         )
 
     def test_every_javascript_extension_gives_the_same_rows(self):
         expected = {name: shape(f) for name, f in self.js.items()}
-        for suffix in (".mjs", ".cjs", ".jsx"):
+        for suffix in (".mjs", ".cjs", ".jsx", ".gs"):
             copy = self.project / f"copy{suffix}"
             shutil.copy(FIXTURES / "sample.js", copy)
             rows = measure.parse_files([copy]).functions
             self.assertEqual({f.name: shape(f) for f in rows}, expected, suffix)
             self.assertTrue(all(f.file.endswith(f"copy{suffix}") for f in rows), suffix)
+
+    def test_files_reach_node_as_text_on_stdin_not_as_names_on_the_command_line(self):
+        # A file name that is not UTF-8 would not survive the command line; its text and name do as JSON.
+        seen = {}
+        real_run = subprocess.run
+
+        def spy(command, **kwargs):
+            seen["command"], seen["input"] = command, kwargs.get("input")
+            return real_run(command, **kwargs)
+
+        with mock.patch.object(typescript.subprocess, "run", side_effect=spy):
+            rows = measure.parse_files([self.project / "sample.js"]).functions
+        self.assertEqual(len(seen["command"]), 3)
+        [source] = json.loads(seen["input"])
+        self.assertEqual((source["file"], source["inline"]), (str(self.project / "sample.js"), False))
+        self.assertEqual({f.name for f in rows}, set(self.js))
+
+    def test_a_script_wrapper_is_main_and_judged_on_cc_and_depth_only(self):
+        body = "".join(f"  console.log({n});\n" for n in range(30))
+        wrappers = {
+            "iife.js": f"(function () {{\n{body}}})();\n",
+            "arrow.js": f"(() => {{\n{body}}})();\n",
+            "bang.js": f"!function () {{\n{body}}}();\n",
+            "ready.js": f'document.addEventListener("DOMContentLoaded", () => {{\n{body}}});\n',
+            "load.js": f'window.addEventListener("load", function () {{\n{body}}});\n',
+            "jquery.js": f"$(function () {{\n{body}}});\n",
+        }
+        for name, text in wrappers.items():
+            (self.project / name).write_text(text)
+            [row] = measure.parse_files([self.project / name]).functions
+            self.assertEqual((row.name, row.lines, measure.exceeded(row, measure.Thresholds())), ("<main>", 32, []), name)
+
+    def test_a_function_assigned_to_a_property_is_a_row_named_by_its_target(self):
+        (self.project / "assigned.js").write_text(
+            "Thing.prototype.play = function () {\n  if (a) b();\n};\n"
+            "module.exports.stop = () => {};\n"
+            "function setup(api, el) {\n"
+            "  api.seek = function (t) { if (t) go(t); };\n"
+            "  el.onclick = () => { if (x) y(); };\n"
+            "}\n"
+        )
+        rows = {f.name: (f.line, f.cc) for f in measure.parse_files([self.project / "assigned.js"]).functions}
+        self.assertEqual(rows, {
+            "Thing.prototype.play": (1, 2), "module.exports.stop": (4, 1), "setup": (5, 1),
+            "api.seek": (6, 2), "el.onclick": (7, 2),
+        })
+
+    def test_parentheses_around_an_assigned_function_change_nothing(self):
+        (self.project / "paren.js").write_text("function setup() {\n  api.seek = (() => { if (x) go(); });\n}\n")
+        rows = {f.name: f.cc for f in measure.parse_files([self.project / "paren.js"]).functions}
+        self.assertEqual(rows, {"setup": 1, "api.seek": 2})
+
+    def test_a_handler_assigned_in_a_typescript_constructor_is_its_own_row(self):
+        (self.project / "h.ts").write_text("class C {\n  constructor() {\n    this.handler = (e: number) => e > 1;\n  }\n}\n")
+        names = sorted(f.name for f in measure.parse_files([self.project / "h.ts"]).functions)
+        self.assertEqual(names, ["C.constructor", "this.handler"])
+
+    def test_a_callback_of_another_top_level_call_is_no_script_body(self):
+        (self.project / "click.js").write_text('document.addEventListener("click", () => {\n  go();\n});\nsetTimeout(() => go(), 1);\n')
+        names = sorted(f.name for f in measure.parse_files([self.project / "click.js"]).functions)
+        self.assertEqual(names, ['document.addEventListener("click")', "setTimeout()"])
+
+    def test_a_function_called_at_once_inside_another_belongs_to_it(self):
+        (self.project / "inner.js").write_text("function outer() {\n  (() => { if (a) b(); })();\n}\n")
+        [row] = measure.parse_files([self.project / "inner.js"]).functions
+        self.assertEqual((row.name, row.cc), ("outer", 2))
 
     def test_jsx_parses_in_a_javascript_file(self):
         (self.project / "box.jsx").write_text("export const Box = ({ a }) => <div>{a ? 1 : 2}</div>;\n")
@@ -310,7 +378,7 @@ class HtmlMeasurementTest(unittest.TestCase):
         # Joined, `a` and the next block's parenthesis would parse as one call.
         self.page.write_text("<script>const a = b</script>\n<script>(function () { return 1; })()</script>\n")
         [row] = measure.parse_files([self.page]).functions
-        self.assertEqual((row.name, row.line), ("anonymous", 2))
+        self.assertEqual((row.name, row.line), ("<main>", 2))
 
     def test_the_cli_prints_html_rows_with_all(self):
         proc = run_cli(str(self.page), "--all", env=cache_env(self.tmp))

@@ -181,10 +181,12 @@ def _group_by_package(files: list[Path]) -> dict[Path, list[Path]]:
 
 # --- Measurement --------------------------------------------------------------
 
-def _inline_sources(file: Path) -> list[dict[str, str]]:
-    """One source per inline script of an HTML file, each at its own line of that file."""
+def _sources(file: Path) -> list[dict]:
+    """What measure-ts.mjs parses of a file: the whole file, or each inline script of an HTML file at its own line."""
     text = read_script_text(file)
-    return [{"file": str(file), "text": in_place(text, block)} for block in script_blocks(text)]
+    if language_of(file) != "html":
+        return [{"file": str(file), "text": text, "inline": False}]
+    return [{"file": str(file), "text": in_place(text, block), "inline": True} for block in script_blocks(text)]
 
 
 def _cache_hint(package: Path) -> str:
@@ -199,12 +201,9 @@ def _cache_hint(package: Path) -> str:
 
 def _parse(node: str, package: Path, group: list[Path]) -> dict[str, list[dict]]:
     """Run measure-ts.mjs over one package's files; HTML files go in as their inline scripts."""
-    files = [str(file) for file in group if language_of(file) != "html"]
-    inline = [source for file in group if language_of(file) == "html" for source in _inline_sources(file)]
-    command = [node, str(SCRIPT_DIR / "measure-ts.mjs"), str(package), *(["--inline"] if inline else []), *files]
-    proc = subprocess.run(
-        command, input=json.dumps(inline) if inline else None, capture_output=True, text=True, encoding="utf-8"
-    )
+    sources = [source for file in group for source in _sources(file)]
+    command = [node, str(SCRIPT_DIR / "measure-ts.mjs"), str(package)]
+    proc = subprocess.run(command, input=json.dumps(sources), capture_output=True, text=True, encoding="utf-8")
     if proc.returncode != 0:
         raise MeasureError(f"measure-ts.mjs failed:\n{proc.stderr.strip()}{_cache_hint(package)}")
     return json.loads(proc.stdout)

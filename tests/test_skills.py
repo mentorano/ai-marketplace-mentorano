@@ -24,6 +24,8 @@ EXPECTED = {
     "clean-code",
     "clean-code-python",
     "clean-code-typescript",
+    "clean-code-kotlin",
+    "clean-code-swift",
     "clean-code-logging",
     "memory-defrag",
     "memory-init",

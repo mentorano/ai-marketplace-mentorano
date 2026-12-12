@@ -124,11 +124,17 @@ run stops and names the command to run by hand.
 
 What counts as a function: declarations, methods, constructors, accessors,
 and an arrow or function expression that is the initializer of a `const`,
-a property, or `export default`. A callback passed to `.map`, `useMemo`,
+a property, or `export default`, or the right side of an assignment
+(`this.handler = () => {}`, `api.seek = function () {}`), named by the left
+side as written. A callback passed to `.map`, `useMemo`,
 or `useEffect` belongs to the enclosing function; its branches count
 toward that function's complexity. A component with a large inline
 callback is therefore measured as one large function, which is the honest
 reading.
+
+A wrapper that runs a whole script (an IIFE, a `$(…)` or `DOMContentLoaded`
+callback no function encloses) is the script's top level: one row named
+`<main>`, judged on cc and depth only, as its length is the file row's job.
 
 In a test file, `describe` (and `suite`, `context`) is a container like
 the file itself: its callback is not measured and owns nothing, so every

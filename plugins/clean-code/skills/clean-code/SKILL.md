@@ -32,10 +32,14 @@ runtime isolation, independent deployment, or system fitness.
   "Uncle Bob", "SOLID", or "Clean Architecture".
 
 Load the language skill for the file being edited: `clean-code-python` for
-`.py`, `clean-code-typescript` for `.ts` and `.tsx`. Plain JavaScript
-(`.js`, `.mjs`, `.cjs`, `.jsx`, an inline `<script>` in an `.html` file) has
+`.py`, `clean-code-typescript` for `.ts`, `.tsx`, `.mts` and `.cts`. Plain JavaScript
+(`.js`, `.mjs`, `.cjs`, `.jsx`, `.gs`, an inline `<script>` in an `.html` file) has
 no language skill of its own: the rules below apply as they are, and
-`clean-code-typescript` is worth loading when the code is a React app. Read
+`clean-code-typescript` is worth loading when the code is a React app.
+`clean-code-kotlin` is the skill for `.kt` and `.kts`, `clean-code-swift`
+for `.swift`. Java (`.java`) and shell (`.sh`, `.bash`) have no language
+skill: the rules below apply as they are, and `measure.py` measures them.
+`clean-code-kotlin` is worth loading for Java in an Android app. Read
 `architecture.md`
 — it holds the four architecture review phases — when the change touches a
 module boundary, adds an import between layers, or adds a module. The
@@ -61,11 +65,17 @@ it; a hard-coded path does not exist for a plugin install. If
 fails. Check it first with `echo "$CLAUDE_PLUGIN_ROOT"`; if empty, use the
 absolute path of the directory this `SKILL.md` sits in.
 
-`measure.py` measures `.py`, `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.jsx`
-and `.html` files. Any other file under the paths is left out, and so is a
-minified `.min.js`, which is build output; a directory walk also skips
-generated trees such as `node_modules`, `dist`, `build`, `htmlcov` and
-`_build`. Of an `.html` file it measures
+`measure.py` measures `.py`, `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.mjs`,
+`.cjs`, `.jsx`, `.gs`, `.html`, `.kt`, `.kts`, `.swift`, `.java`, `.sh`,
+`.bash` and `.zsh` files. Any other file under the paths is left out (Terraform, SQL,
+Dockerfiles, Makefiles and CSS are not measured; the plugin README gives
+the reason for each), and so is a minified `.min.js`, which is build output; a directory
+walk also skips generated trees such as `node_modules`, `dist`, `build`,
+`htmlcov`, `_build`, `.gradle`, `.build`, `Pods` and `DerivedData`, and
+copies of other people's code: `vendor`, `third_party`, `ThirdParty` and a
+directory named after a release such as `three-0.170.0`. A skipped
+directory given by name is measured. Of an
+`.html` file it measures
 the inline `<script>` blocks the browser runs as JavaScript (no `type`,
 `text/javascript`, `module`): each function prints with the `.html` file
 name and its line in that file. A `src` script and a data block
@@ -74,7 +84,7 @@ file. The file row of an `.html` file counts only the lines and
 suppressions of those inline scripts, not the whole file: the 500-line cap
 is about source code, and a long page or a large data block is content.
 
-Everything except Python is parsed with a `typescript` package: the
+TypeScript, JavaScript and inline scripts are parsed with a `typescript` package: the
 project's own, from the nearest `node_modules` above the file, or, when the
 project has none with a compiler API (a plain JavaScript site, a Python
 repository with some JavaScript, a TypeScript 7 project), one that the
@@ -83,6 +93,28 @@ script installs once into its own cache, `~/.cache/clean-code`
 access and says on stderr what it installs. Nothing is written into the
 measured repository. If the install fails, the error names the command to
 run by hand.
+
+Kotlin, Swift, Java and bash are parsed with tree-sitter, which the script installs
+once into the same cache (`pip`, or `uv` when the Python has no `pip`; the
+first run needs network access and says on stderr what it installs). The
+counting follows the TypeScript rules: a lambda or closure is part of its
+function unless it is assigned to a property or nothing encloses it, so a
+Compose or SwiftUI block is measured with its function; an accessor, `init`
+block, computed property, `subscript` and observer are functions. A Kotest
+or Spek `describe { }` block and a Gradle script block are containers, as
+`describe` is in TypeScript. Java follows the Kotlin rules. In a shell
+script a named function is a function, and the top level is a `<main>` row
+judged on cc and depth only (its length is the file row's job); params is
+the highest `$N` the function reads; a zsh script (`.zsh`, or a zsh
+shebang) goes through the zsh grammar with the same rules. Every grammar rejects some valid code: such a region is
+listed under `UNPARSED` and the rest of the file is measured.
+Suppressions counted: Kotlin
+`@Suppress`, `@file:Suppress`, `@SuppressWarnings`, `@SuppressLint`,
+`//noinspection`, `ktlint-disable`; Swift `swiftlint:disable` (also
+`:next`, `:this`, `:previous`) and `swift-format-ignore`; Java
+`@SuppressWarnings`, `@SuppressLint`, `@SuppressFBWarnings`,
+`//noinspection`, `NOPMD`, `CHECKSTYLE:OFF`; shell `# shellcheck disable=`. The plugin README
+has the full table.
 
 Run this before the first edit and keep the whole table, not only the
 SUMMARY: the default output lists only offenders, and a clean function you
@@ -137,7 +169,11 @@ VERDICT new_over=0 crossed=0 grew=1 fixed=0 file_new_over=0 file_crossed=0 file_
 `.html` files the parser could not read. The report lists each one under
 `UNPARSED` with its line. The run goes on, because a page template
 (`{{ value }}` inside a script) is not JavaScript until it is rendered; but
-the functions of that script are in no row. A verdict of zeros next to
+the functions of that script are in no row. The same count holds the
+regions of a Kotlin, Swift, Java or shell file that the grammar cannot
+read: a grammar lags the compiler and rejects some valid code, so the run
+goes on, the function that holds such a region has no row, and the rest of
+the file is measured. A verdict of zeros next to
 `unparsed_scripts` above 0 judged only part of the code. A `.ts` or `.js`
 file that does not parse is a broken run, exit 2.
 
@@ -175,7 +211,7 @@ The verdicts map to the rules below:
 | `fixed` | was over, now under every threshold | report it |
 | `still-over` | over before and after, not worse (shown with `--all`) | context, not a finding |
 | `new` | a new function under every threshold (shown with `--all`) | nothing to do |
-| `unparsed_scripts` | an inline script of an `.html` file did not parse, so its functions were not measured | name each one in the report and say why; a syntax error is fixed and measured again, a page template is reported as not measurable |
+| `unparsed_scripts` | an inline script of an `.html` file, or a region of a Kotlin, Swift, Java or shell file, did not parse, so its functions were not measured | name each one in the report and say why; a syntax error is fixed and measured again, a page template or code the grammar does not know is reported as not measurable |
 
 - No function the task touched crosses a threshold it did not cross before.
 - A function the task created is under every threshold.
@@ -317,7 +353,7 @@ by the project, not a rule added to this skill.
 | depth | 2 | nested blocks hide the normal flow; extract each block into a one-line call, or return early with a guard clause |
 | file lines | 500 | more than one job in one file; split by responsibility, not by line count |
 | suppressions | counted | each is a safety the code overrode on purpose; each needs a reason on the line |
-| unparsed_scripts | 0 | an inline script of an `.html` file is not JavaScript the parser can read: a page template or a syntax error; its functions are in no row |
+| unparsed_scripts | 0 | an inline script of an `.html` file is not JavaScript the parser can read (a page template or a syntax error), or a Kotlin, Swift, Java or shell region uses syntax the grammar does not know; its functions are in no row |
 | upward | 0 | a service, model or domain file imports `api`; the inner layer knows the handler, so the rule cannot be tested without HTTP; invert with a function the inner layer owns |
 | cycles | 0 | two modules import each other; the printed closing edges are the rarer direction, the fix list; move the shared thing to a module both may import, or pass it in |
 | cyclic_modules | 0 | modules inside any cycle, pairs or longer; a cycle through three modules has no pair and shows only here |

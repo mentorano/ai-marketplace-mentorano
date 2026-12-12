@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure function and file shape for Python, TypeScript, JavaScript and HTML sources.
+"""Measure function and file shape for Python, TypeScript, JavaScript, HTML, Kotlin, Swift, Java and shell sources.
 
 Usage:
     measure.py <path>... [--changed] [--base origin/main] [--json] [--all]
@@ -9,10 +9,16 @@ Usage:
 
 Per function: lines, cyclomatic complexity, parameters, nesting depth.
 Per file: lines and suppressed findings (# noqa, # type: ignore,
-eslint-disable, @ts-ignore, @ts-expect-error, and `as any` in TypeScript).
-Python suppressions are counted in comments only; the others by text match.
+eslint-disable, @ts-ignore, @ts-expect-error, and `as any` in TypeScript;
+@Suppress, @file:Suppress, @SuppressWarnings, @SuppressLint, ktlint-disable
+and //noinspection in Kotlin; swiftlint:disable with :next, :this and
+:previous, and swift-format-ignore in Swift; @SuppressWarnings,
+@SuppressLint, @SuppressFBWarnings, //noinspection, NOPMD and
+CHECKSTYLE:OFF in Java; # shellcheck disable= in shell). Python suppressions are
+counted in comments only; the others by text match.
 
-Measured files: .py, .ts, .tsx, .js, .mjs, .cjs, .jsx and .html. A minified
+Measured files: .py, .ts, .tsx, .mts, .cts, .js, .mjs, .cjs, .jsx, .gs
+(Google Apps Script), .html, .kt, .kts, .swift, .java, .sh, .bash and .zsh. A minified
 .min.js is build output and is not measured. Of an .html file only the
 inline <script> blocks the browser runs as JavaScript are code: their
 functions print with the line in the .html file, and the file row counts
@@ -31,7 +37,11 @@ Python files go through the stdlib ast. The others go through measure-ts.mjs
 next to this script, using the typescript package found in the nearest
 node_modules above each file, or the one typescript.py installs once into
 the plugin's cache directory (~/.cache/clean-code, moved with
-CLEAN_CODE_CACHE_DIR) when the project has none. File collection and the
+CLEAN_CODE_CACHE_DIR) when the project has none. Kotlin, Swift and Java go
+through tree-sitter (tree_functions.py), shell too (shell.py), installed once
+into the same cache by grammars.py. Every grammar rejects some valid code, so such a file goes
+on: each region the grammar cannot read is listed under UNPARSED and counted
+as unparsed_scripts, and the functions that hold one are in no row. File collection and the
 language of a file live in languages.py next to this script, shared with
 boundaries.py.
 
@@ -64,6 +74,9 @@ sys.path.insert(0, str(SCRIPT_DIR))
 
 from html_scripts import script_blocks, script_lines, script_text
 from languages import (
+    MEASURES,
+    PARSER_LANGUAGES,
+    TREE_SITTER_LANGUAGES,
     FunctionMeasure,
     MeasureError,
     _display,
@@ -72,8 +85,11 @@ from languages import (
     measure_python_file,
     read_script_text,
     read_text,
+    walked_into,
 )
-from typescript import UnparsedScript, find_typescript_package, parse_files
+from typescript import Parsed, UnparsedScript, find_typescript_package, parse_files
+import tree_functions
+import shell
 from shape import FileMeasure, Thresholds, exceeded
 import compare as comparing
 from revisions import Revision, add_revision_flags, before_ref, relative_to_repo, repository_of, snapshot, verify_ref
@@ -85,8 +101,17 @@ SUPPRESSION_PATTERNS = {
     "ts": [*_JS_SUPPRESSIONS, re.compile(r"\bas any\b")],
     "js": _JS_SUPPRESSIONS,
     "html": _JS_SUPPRESSIONS,
+    # detekt and ktlint 1.x suppress only through the annotations; ktlint-disable is the older comment form.
+    "kt": [re.compile(r"@(?:[a-z]+:)?Suppress(?:Warnings|Lint)?\b"), re.compile(r"ktlint-disable"), re.compile(r"//\s*noinspection")],
+    "swift": [re.compile(r"swiftlint:disable"), re.compile(r"swift-format-ignore")],
+    "java": [
+        re.compile(r"@Suppress(?:Warnings|Lint|FBWarnings)\b"), re.compile(r"//\s*noinspection"), re.compile(r"\bNOPMD\b"),
+        re.compile(r"CHECKSTYLE[:.]OFF"),
+    ],
+    # One directive may set several keys: `# shellcheck shell=bash disable=SC2034`.
+    "sh": [re.compile(r"#[ \t]*shellcheck[ \t]+(?:\S+[ \t]+)*?disable=")],
 }
-MEASURED = "Python, TypeScript, JavaScript or HTML"
+MEASURED = "Python, TypeScript, JavaScript, HTML, Kotlin, Swift, Java or shell"
 NO_FILES = f"no {MEASURED} files to measure"
 
 
@@ -123,7 +148,8 @@ def measure_file_shape(path: Path) -> FileMeasure:
     language = language_of(path)
     if language is None:
         raise MeasureError(f"{path}: not a {MEASURED} file")
-    text = read_script_text(path) if language in ("js", "html") else read_text(path)
+    # A script is often an old file in a single-byte encoding; its lines and comments count the same.
+    text = read_script_text(path) if language in ("js", "html", "sh") else read_text(path)
     lines, code = _code(text, language)
     return FileMeasure(
         file=_display(path),
@@ -145,7 +171,7 @@ class Report:
 
 
 def _severity(fm: FunctionMeasure, t: Thresholds) -> float:
-    return max(fm.lines / t.lines, fm.cc / t.cc, fm.params / t.params, fm.depth / t.depth)
+    return max(getattr(fm, measure) / getattr(t, measure) for measure in fm.judged())
 
 
 def _summarize(
@@ -153,31 +179,37 @@ def _summarize(
 ) -> dict[str, int]:
     return {
         "functions": len(functions),
-        "over_lines": sum(fm.lines > t.lines for fm in functions),
-        "over_cc": sum(fm.cc > t.cc for fm in functions),
-        "over_params": sum(fm.params > t.params for fm in functions),
-        "over_depth": sum(fm.depth > t.depth for fm in functions),
+        **{f"over_{measure}": sum(measure in exceeded(fm, t) for fm in functions) for measure in MEASURES},
         "files": len(shapes),
         "over_file_lines": sum(fs.lines > t.file_lines for fs in shapes),
         "suppressions": sum(fs.suppressions for fs in shapes),
     }
 
 
+def _parse_with_parsers(files: list[Path]) -> list[Parsed]:
+    """The files no stdlib parser reads: TypeScript, JavaScript and HTML through node, the rest through tree-sitter."""
+    node_files = [path for path in files if language_of(path) in PARSER_LANGUAGES]
+    tree_sitter_files = [path for path in files if language_of(path) in TREE_SITTER_LANGUAGES]
+    shell_files = [path for path in files if language_of(path) == "sh"]
+    return [
+        parse_files(node_files),
+        tree_functions.parse_files(tree_sitter_files, language_of),
+        shell.parse_files(shell_files),
+    ]
+
+
 def build_report(files: list[Path], thresholds: Thresholds) -> Report:
     functions: list[FunctionMeasure] = []
     shapes: list[FileMeasure] = []
-    ts_files: list[Path] = []
     for path in files:
         shapes.append(measure_file_shape(path))
         if language_of(path) == "py":
             functions.extend(measure_python_file(path))
-        else:
-            ts_files.append(path)
-    parsed = parse_files(ts_files)
-    functions.extend(parsed.functions)
+    parsed = _parse_with_parsers(files)
+    functions.extend(fm for found in parsed for fm in found.functions)
     functions.sort(key=lambda fm: (-_severity(fm, thresholds), fm.file, fm.line))
     shapes.sort(key=lambda fs: (-fs.lines, fs.file))
-    unparsed = sorted(parsed.unparsed, key=lambda script: (script.file, script.line))
+    unparsed = sorted((script for found in parsed for script in found.unparsed), key=lambda script: (script.file, script.line))
     # A script the parser could not read is in no function row; the count keeps it in the verdict.
     summary = {**_summarize(functions, shapes, thresholds), "unparsed_scripts": len(unparsed)}
     return Report(thresholds=thresholds, functions=functions, files=shapes, unparsed=unparsed, summary=summary)
@@ -328,11 +360,14 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
 
 
 def _require_files(revision: Revision, pathspecs: list[str]) -> list[str]:
-    """Every given path has files at the revision; a typo would otherwise measure nothing."""
+    """The files a walk of each given path reaches at the revision; a path with none is a typo."""
+    found: dict[str, None] = {}
     for pathspec in pathspecs:
-        if not revision.files([pathspec]):
+        files = revision.files([pathspec])
+        if not files:
             raise MeasureError(f"{pathspec}: no files at {revision.ref}")
-    return revision.files(pathspecs)
+        found.update(dict.fromkeys(relative for relative in files if walked_into(relative, pathspec)))
+    return list(found)
 
 
 def _selected_at(args: argparse.Namespace, revision: Revision) -> list[str]:

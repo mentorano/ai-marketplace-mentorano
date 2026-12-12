@@ -2,13 +2,15 @@
 // measure-ts.mjs — function shape for TypeScript and JavaScript sources.
 //
 // Called by typescript.py for measure.py; run by hand only when debugging:
-//   node measure-ts.mjs <path-to-node_modules/typescript> [--inline] <file>...
+//   node measure-ts.mjs <path-to-node_modules/typescript> < sources.json
+// stdin is a JSON array of {file, text, inline}: a whole file, or with inline
+// an inline script of an HTML file, padded so its lines are the lines of the
+// HTML file. The caller reads the files, so a file name reaches this script as
+// JSON text, never as a command-line argument that must be valid UTF-8.
 // Prints one JSON object {functions, unparsed}: `functions` holds
 // {file, name, line, lines, cc, params, depth} rows.
 //
-// A .ts or .tsx file is parsed as TypeScript, every other file as JavaScript.
-// With --inline, stdin is a JSON array of {file, text}: the inline scripts of
-// HTML files, each padded so its lines are the lines of the HTML file.
+// A .ts, .mts, .cts or .tsx file is parsed as TypeScript, every other file as JavaScript.
 //
 // A file that does not parse, TypeScript or JavaScript, is a broken run: a
 // script that checks only the exit code must see a real syntax error. The
@@ -24,10 +26,8 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
 const [tsPackageDir, ...rest] = process.argv.slice(2);
-const readsInline = rest.includes("--inline");
-const files = rest.filter((arg) => arg !== "--inline");
-if (!tsPackageDir || (files.length === 0 && !readsInline)) {
-  console.error("usage: measure-ts.mjs <typescript-package-dir> [--inline] <file>...");
+if (!tsPackageDir || rest.length > 0) {
+  console.error("usage: measure-ts.mjs <typescript-package-dir> < sources.json");
   process.exit(2);
 }
 const ts = createRequire(import.meta.url)(tsPackageDir);
@@ -48,20 +48,31 @@ const BOOL_OPERATORS = new Set([K.AmpersandAmpersandToken, K.BarBarToken, K.Ques
 
 const EXPRESSION_KINDS = new Set([K.ArrowFunction, K.FunctionExpression]);
 
+function isAssignment(node) {
+  return ts.isBinaryExpression(node) && node.operatorToken.kind === K.EqualsToken;
+}
+
 // A node that lends its name to the arrow or function expression assigned to it.
 function isAssignmentTarget(node) {
   return (
     ts.isVariableDeclaration(node) ||
     ts.isPropertyAssignment(node) ||
     ts.isPropertyDeclaration(node) ||
-    ts.isExportAssignment(node)
+    ts.isExportAssignment(node) ||
+    isAssignment(node)
   );
 }
 
 // Rule (a): the expression is the initializer of a variable, an object
-// property, a class property, or `export default`.
+// property, a class property, or `export default`, or the right side of an
+// assignment (`api.seek = function () {}`, `Thing.prototype.play = ...`).
 function isAssignedExpression(node) {
-  return EXPRESSION_KINDS.has(node.kind) && Boolean(node.parent) && isAssignmentTarget(node.parent);
+  if (!EXPRESSION_KINDS.has(node.kind)) return false;
+  let value = node;
+  while (value.parent && ts.isParenthesizedExpression(value.parent)) value = value.parent;
+  const parent = value.parent;
+  if (!parent || !isAssignmentTarget(parent)) return false;
+  return !isAssignment(parent) || parent.right === value;
 }
 
 // The callee of a call as written: `it`, `vi.mock`, and `it.each` for the
@@ -115,6 +126,34 @@ function isMeasured(node) {
   return true;
 }
 
+// A wrapper that runs a whole script is its top level, as the top level of a
+// shell script is: `<main>`, judged on cc and depth only, since its length is
+// the file row's job. A wrapper is a function no function encloses that is
+// called at once, or handed to jQuery's ready call or a DOMContentLoaded or
+// load listener of document or window.
+const SCRIPT_BODY = "<main>";
+const READY_EVENTS = new Set(["DOMContentLoaded", "load"]);
+const READY_TARGETS = new Set(["document.addEventListener", "window.addEventListener"]);
+
+function isCalledAtOnce(node) {
+  let outer = node;
+  while (outer.parent && ts.isParenthesizedExpression(outer.parent)) outer = outer.parent;
+  return Boolean(outer.parent) && ts.isCallExpression(outer.parent) && outer.parent.expression === outer;
+}
+
+function isReadyCallback(node) {
+  const call = node.parent;
+  if (!call || !ts.isCallExpression(call) || !call.arguments.includes(node)) return false;
+  const callee = calleeText(call);
+  if (callee === "$" || callee === "jQuery") return call.arguments.length === 1;
+  const [event] = call.arguments;
+  return READY_TARGETS.has(callee) && ts.isStringLiteralLike(event) && READY_EVENTS.has(event.text);
+}
+
+function isScriptBody(node) {
+  return EXPRESSION_KINDS.has(node.kind) && !hasEnclosingFunction(node) && (isCalledAtOnce(node) || isReadyCallback(node));
+}
+
 function ownerName(node) {
   const owner = node.parent;
   return owner && owner.name ? owner.name.getText() : null;
@@ -125,6 +164,7 @@ function ownerName(node) {
 function assignedName(node) {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)) return parent.name.getText();
+    if (isAssignment(parent)) return parent.left.getText();
     if (ts.isPropertyDeclaration(parent)) {
       const owner = ownerName(parent);
       return owner ? `${owner}.${parent.name.getText()}` : parent.name.getText();
@@ -148,12 +188,17 @@ function callName(node) {
   return `${calleeText(call)}(${JSON.stringify(title)})`;
 }
 
-function nameOf(node) {
+const MEMBER_KINDS = new Set([K.Constructor, K.MethodDeclaration, K.GetAccessor, K.SetAccessor]);
+
+function memberName(node) {
   if (ts.isConstructorDeclaration(node)) return `${ownerName(node) ?? "anonymous"}.constructor`;
-  if (ts.isMethodDeclaration(node) || ts.isGetAccessor(node) || ts.isSetAccessor(node)) {
-    const owner = ownerName(node);
-    return owner ? `${owner}.${node.name.getText()}` : node.name.getText();
-  }
+  const owner = ownerName(node);
+  return owner ? `${owner}.${node.name.getText()}` : node.name.getText();
+}
+
+function nameOf(node) {
+  if (isScriptBody(node)) return SCRIPT_BODY;
+  if (MEMBER_KINDS.has(node.kind)) return memberName(node);
   if (node.name) return node.name.getText();
   if (ts.isFunctionDeclaration(node)) return "default";
   return assignedName(node) ?? callName(node) ?? "anonymous";
@@ -238,11 +283,11 @@ function parseError(sf, file) {
   return { line, message: ts.flattenDiagnosticMessageText(diag.messageText, " ") };
 }
 
-// JavaScript covers .js, .mjs, .cjs, .jsx and the inline scripts of HTML files.
+// JavaScript covers .js, .mjs, .cjs, .jsx, .gs and the inline scripts of HTML files.
 function scriptKind(file) {
   const name = file.toLowerCase();
   if (name.endsWith(".tsx")) return ts.ScriptKind.TSX;
-  if (name.endsWith(".ts")) return ts.ScriptKind.TS;
+  if ([".ts", ".mts", ".cts"].some((suffix) => name.endsWith(suffix))) return ts.ScriptKind.TS;
   return ts.ScriptKind.JS;
 }
 
@@ -278,25 +323,6 @@ function fail(message) {
   process.exit(2);
 }
 
-// A file that is not UTF-8 is read one character per byte, as languages.py
-// reads it: no line and no brace moves, and a letter of a single-byte encoding
-// stays a letter. Replacement characters would make the parser call it binary.
-function decode(bytes) {
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return bytes.toString("latin1");
-  }
-}
-
-function readSource(file) {
-  try {
-    return decode(readFileSync(file));
-  } catch (error) {
-    return fail(`${file}: ${error.message}`);
-  }
-}
-
 const functions = [];
 const unparsed = [];
 
@@ -308,6 +334,5 @@ function measure(file, text, inline) {
   else fail(`${file}:${error.line}: ${error.message}`);
 }
 
-for (const file of files) measure(file, readSource(file), false);
-for (const { file, text } of readsInline ? JSON.parse(readFileSync(0, "utf8")) : []) measure(file, text, true);
+for (const { file, text, inline } of JSON.parse(readFileSync(0, "utf8"))) measure(file, text, inline);
 process.stdout.write(JSON.stringify({ functions, unparsed }));

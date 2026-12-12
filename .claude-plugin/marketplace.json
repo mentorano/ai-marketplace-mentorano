@@ -92,8 +92,8 @@
     {
       "name": "clean-code",
       "source": "./plugins/clean-code",
-      "description": "Clean Code and Clean Architecture rules, source measurement, and logging for Python and TypeScript; the measurement also covers JavaScript and inline HTML scripts. Includes architecture-fundamentals for system decisions and reviews: business drivers, data ownership, runtime coupling, contextual style trade-offs, risks, ADRs and fitness functions.",
-      "version": "0.7.2",
+      "description": "Clean Code and Clean Architecture rules, source measurement, and logging for Python and TypeScript; the measurement also covers JavaScript, inline HTML scripts, Kotlin, Swift, Java and bash. Language skills for Python, TypeScript, Kotlin and Swift. Includes architecture-fundamentals for system decisions and reviews: business drivers, data ownership, runtime coupling, contextual style trade-offs, risks, ADRs and fitness functions.",
+      "version": "0.10.0",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",

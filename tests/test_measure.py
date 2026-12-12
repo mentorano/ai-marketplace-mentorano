@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "plugins" / "clean-code" / "skills" / "clean-code" / "measure.py"
@@ -96,11 +97,14 @@ class PythonMeasurementTest(unittest.TestCase):
         self.assertEqual(measure.language_of(Path("a.py")), "py")
         self.assertEqual(measure.language_of(Path("a.ts")), "ts")
         self.assertEqual(measure.language_of(Path("a.tsx")), "ts")
+        self.assertEqual(measure.language_of(Path("a.mts")), "ts")
+        self.assertEqual(measure.language_of(Path("a.cts")), "ts")
         self.assertIsNone(measure.language_of(Path("a.md")))
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ts_package import SKIP_REASON, TS_PACKAGE, TS_READY, cache_env  # noqa: E402  (the tests directory goes on sys.path first)
+import languages  # noqa: E402  (measure.py put the skill directory on sys.path)
 
 if not TS_READY:
     print(f"test_measure: TypeScript tests skipped \u2014 {SKIP_REASON}", file=sys.stderr)
@@ -127,6 +131,14 @@ class TypeScriptMeasurementTest(unittest.TestCase):
 
     def tearDown(self):
         self._tmp.cleanup()
+
+    def test_a_typescript_module_file_gives_the_rows_of_a_ts_file(self):
+        expected = {name: (f.line, f.lines, f.cc, f.params, f.depth) for name, f in self.ts.items()}
+        for suffix in (".mts", ".cts"):
+            copy = self.project / f"copy{suffix}"
+            shutil.copy(FIXTURES / "sample.ts", copy)
+            rows = measure.parse_files([copy]).functions
+            self.assertEqual({f.name: (f.line, f.lines, f.cc, f.params, f.depth) for f in rows}, expected, suffix)
 
     def test_finds_declarations_methods_and_assigned_arrows_only(self):
         self.assertEqual(
@@ -241,6 +253,46 @@ class CollectionTest(unittest.TestCase):
             (root / "README.md").write_text("# no\n")
             found = sorted(p.name for p in measure.collect_files([root], changed=False, base="main"))
         self.assertEqual(found, ["a.py", "b.tsx"])
+
+    def test_collect_skips_vendored_copies_and_versioned_library_directories(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for directory in ("vendor", "third_party", "third-party", "ThirdParty", "bower_components",
+                              "lib/three-0.170.0", "lib/jquery-3.7.1-dist", "lib", "api-v2", "step-1", "py3.12",
+                              "infra/.terraform/modules/net", "lib/commons-lang-3.14.0", "feature-1.2draft",
+                              "lib/react-dom-18.2.0", "lib/lodash-v4.17.21", "lib/widget-1.2.3+build.7", "lib/widget-1.2.3-rc.1+build.7"):
+                (root / directory).mkdir(parents=True, exist_ok=True)
+                (root / directory / "x.js").write_text("function f() {}\n")
+            found = sorted(str(p.relative_to(root)) for p in measure.collect_files([root], changed=False, base="main"))
+        self.assertEqual(found, ["api-v2/x.js", "feature-1.2draft/x.js", "lib/x.js", "py3.12/x.js", "step-1/x.js"])
+
+    def test_a_skipped_directory_given_as_the_root_is_measured(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "vendor"
+            root.mkdir()
+            (root / "x.js").write_text("function f() {}\n")
+            found = [p.name for p in measure.collect_files([root], changed=False, base="main")]
+        self.assertEqual(found, ["x.js"])
+
+    def test_changed_keeps_a_file_name_that_git_would_quote(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            git("init", "-q", "-b", "main", cwd=repo)
+            git("config", "user.email", "t@example.com", cwd=repo)
+            git("config", "user.name", "t", cwd=repo)
+            (repo / "Стар.py").write_text("a = 1\n")
+            git("add", ".", cwd=repo)
+            git("commit", "-q", "-m", "base", cwd=repo)
+            (repo / "Стар.py").write_text("a = 2\n")
+            (repo / "Нов.py").write_text("b = 1\n")
+            found = sorted(p.name for p in measure.collect_files([repo], changed=True, base="main"))
+        self.assertEqual(found, ["Нов.py", "Стар.py"])
+
+    def test_a_git_path_that_is_not_utf8_is_read_not_refused(self):
+        listed = subprocess.CompletedProcess([], 0, b"a.py\0img\xe9.jpg\0", b"")
+        with mock.patch.object(languages.subprocess, "run", return_value=listed):
+            found = languages.git_paths(["ls-files"], cwd=Path("."))
+        self.assertEqual(found, ["a.py", os.fsdecode(b"img\xe9.jpg")])
 
     def test_changed_returns_modified_and_untracked_only(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -376,7 +428,7 @@ class CliTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             proc = self.run_cli(tmp)
         self.assertEqual(proc.returncode, 0)
-        self.assertIn("no Python, TypeScript, JavaScript or HTML files to measure", proc.stdout)
+        self.assertIn("no Python, TypeScript, JavaScript, HTML, Kotlin, Swift, Java or shell files to measure", proc.stdout)
 
     def test_zero_threshold_is_a_usage_error(self):
         proc = self.run_cli(str(FIXTURES / "sample.py"), "--max-cc", "0")

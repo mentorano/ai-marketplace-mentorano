@@ -101,8 +101,9 @@ class SkillTest(unittest.TestCase):
 
     def test_the_readme_lists_the_skill(self):
         readme = flat(ROOT / "README.md")
-        self.assertIn("`self-review` (since 0.8.0)", readme)
+        self.assertIn("`utils:self-review`", readme)
         self.assertIn("plugins/utils/skills/self-review/SKILL.md", readme)
+        self.assertIn("New skill `self-review`", flat(ROOT / "CHANGELOG.md"))
 
 
 class CaptainFrameTest(unittest.TestCase):

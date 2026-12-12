@@ -1,37 +1,65 @@
 """File collection, the language of a file, and Python function measurement.
 
-Imported by measure.py, boundaries.py and typescript.py; nothing runs this
+Imported by measure.py, boundaries.py, typescript.py, tree_nodes.py, tree_functions.py and shell.py; nothing runs this
 file. TypeScript, JavaScript and inline HTML scripts are measured by
-typescript.py.
+typescript.py, Kotlin, Swift and Java by tree_functions.py, shell by shell.py.
 """
 from __future__ import annotations
 
 import ast
 import os
+import re
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SKIP_DIRS = {
     "node_modules", ".venv", "venv", "dist", "build", "__pycache__", ".git", "coverage", ".next",
     # Generated pages and their scripts: coverage.py, Sphinx, a static site build.
     "htmlcov", "_build", "_site",
+    # Kotlin and Swift build trees and fetched dependencies: Gradle, SwiftPM, CocoaPods, Xcode.
+    ".gradle", ".build", "Pods", "DerivedData",
+    # Modules and providers terraform init fetches.
+    ".terraform",
+    # Copies of other people's code kept in the repository.
+    "vendor", "third_party", "third-party", "ThirdParty", "bower_components",
 }
+# A library copied in at a release keeps the release in its directory name: `three-0.170.0`.
+VERSIONED_LIBRARY_DIR = re.compile(r"^[A-Za-z][\w.+-]*?-v?\d+(?:\.\d+)+(?:-[\w.-]+?)?(?:\+[\w.-]+)?$")
 LANGUAGE_BY_SUFFIX = {
     ".py": "py",
     ".ts": "ts",
     ".tsx": "ts",
+    ".mts": "ts",
+    ".cts": "ts",
     ".js": "js",
     ".mjs": "js",
     ".cjs": "js",
     ".jsx": "js",
+    # Google Apps Script is JavaScript.
+    ".gs": "js",
     ".html": "html",
+    ".kt": "kt",
+    ".kts": "kt",
+    ".swift": "swift",
+    ".java": "java",
+    ".sh": "sh",
+    ".bash": "sh",
+    ".zsh": "sh",
 }
 # The languages measure-ts.mjs parses; typescript.py runs it.
 PARSER_LANGUAGES = frozenset({"ts", "js", "html"})
+# The languages tree_functions.py parses through tree-sitter; shell.py parses "sh" through it too.
+TREE_SITTER_LANGUAGES = frozenset({"kt", "swift", "java"})
 # A minified file is build output: one line holds every function, so its numbers say nothing.
 MINIFIED_SUFFIXES = (".min.js", ".min.mjs", ".min.cjs")
+
+
+# The top level of a shell script: its length is the file row's job, so only cc and depth are judged.
+SCRIPT_BODY = "<main>"
+MEASURES = ("lines", "cc", "params", "depth")
+SCRIPT_BODY_MEASURES = ("cc", "depth")
 
 
 class MeasureError(Exception):
@@ -47,6 +75,10 @@ class FunctionMeasure:
     cc: int
     params: int
     depth: int
+
+    def judged(self) -> tuple[str, ...]:
+        """The measures a threshold applies to."""
+        return SCRIPT_BODY_MEASURES if self.name == SCRIPT_BODY else MEASURES
 
 
 def language_of(path: Path) -> str | None:
@@ -76,12 +108,12 @@ def read_text(path: Path) -> str:
 
 
 def read_script_text(path: Path) -> str:
-    """Read a JavaScript or HTML file; one that is not UTF-8 is read one character per byte.
+    """Read a JavaScript, HTML or shell file; one that is not UTF-8 is read one character per byte.
 
     Only the structure is measured, and an old page is often cp1251 or
     latin-1. Read as latin-1 no line and no brace moves, and a letter of a
     single-byte encoding stays a letter, so an identifier still parses; its
-    name prints in the wrong letters. measure-ts.mjs reads a file the same way.
+    name prints in the wrong letters. measure-ts.mjs gets the text read this way.
     """
     try:
         return path.read_text(encoding="utf-8")
@@ -100,6 +132,16 @@ def _git(args: list[str], cwd: Path) -> str:
     return proc.stdout.strip()
 
 
+def git_paths(args: list[str], cwd: Path) -> list[str]:
+    """The paths a git listing prints with -z: unquoted, so a name in Cyrillic stays as it is."""
+    command, *rest = args
+    proc = subprocess.run(["git", command, "-z", *rest], cwd=cwd, capture_output=True)
+    if proc.returncode != 0:
+        raise MeasureError(f"git {' '.join(args)} failed in {cwd}:\n{os.fsdecode(proc.stderr).strip()}")
+    # A name is bytes on disk; fsdecode keeps one that is not UTF-8 instead of failing the whole listing.
+    return [os.fsdecode(path) for path in proc.stdout.split(b"\0") if path]
+
+
 def _is_under(path: Path, root: Path) -> bool:
     try:
         path.resolve().relative_to(root.resolve())
@@ -108,12 +150,25 @@ def _is_under(path: Path, root: Path) -> bool:
         return False
 
 
+def is_skipped_dir(name: str) -> bool:
+    """A directory a walk does not enter: generated, fetched or copied code."""
+    return name in SKIP_DIRS or VERSIONED_LIBRARY_DIR.match(name) is not None
+
+
+def walked_into(relative: str, root: str) -> bool:
+    """Whether a walk from `root` reaches the file `relative`; both are paths from the repository root."""
+    parts = PurePosixPath(relative).parts
+    root_parts = PurePosixPath(root).parts
+    below = parts[len(root_parts):-1] if parts[:len(root_parts)] == root_parts else parts[:-1]
+    return not any(is_skipped_dir(name) for name in below)
+
+
 def _walk(root: Path):
     if root.is_file():
         yield root
         return
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        dirnames[:] = sorted(d for d in dirnames if not is_skipped_dir(d))
         for name in sorted(filenames):
             yield Path(dirpath) / name
 
@@ -127,8 +182,8 @@ def changed_files(roots: list[Path], base: str) -> list[Path]:
         raise MeasureError(
             f"base {base!r} does not resolve in {repo}.\nPass --base <ref> that exists here, e.g. --base main"
         ) from exc
-    modified = _git(["diff", "--name-only", merge_base], cwd=repo).splitlines()
-    untracked = _git(["ls-files", "--others", "--exclude-standard"], cwd=repo).splitlines()
+    modified = git_paths(["diff", "--name-only", merge_base], cwd=repo)
+    untracked = git_paths(["ls-files", "--others", "--exclude-standard"], cwd=repo)
     candidates = [repo / rel for rel in modified + untracked]
     return [p for p in candidates if p.is_file() and any(_is_under(p, r) for r in roots)]
 

@@ -357,9 +357,11 @@ class UtilsSkillTextTest(unittest.TestCase):
 
     def test_the_readme_lists_the_skill(self):
         readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
-        self.assertIn("`review-page` (since 0.9.0)", readme)
-        self.assertIn("Accept mode since 0.10.0", readme)
+        self.assertIn("`utils:review-page`", readme)
         self.assertIn("plugins/utils/skills/review-page/SKILL.md", readme)
+        changelog = " ".join((ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split())
+        self.assertIn("New skill `review-page`", changelog)
+        self.assertIn("`review-page` gets an accept mode", changelog)
 
 
 if __name__ == "__main__":

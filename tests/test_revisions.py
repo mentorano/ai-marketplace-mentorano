@@ -91,6 +91,30 @@ class AtRefTest(unittest.TestCase):
         rows = {(f["file"], f["name"]): f["lines"] for f in data["functions"]}
         self.assertEqual(rows, {("pkg/a.py", "long_one"): 25})
 
+    def test_at_and_changed_keep_a_file_name_that_git_would_quote(self):
+        git(self.repo, "checkout", "-q", "-b", "work")
+        commit(self.repo, {"pkg/Екран.py": function("screen", 3)}, "cyrillic")
+        at_head = run_json(MEASURE, "pkg", "--at", "HEAD", cwd=self.repo)
+        changed = run_json(MEASURE, "pkg", "--changed", "--base", "main", "--at", "HEAD", cwd=self.repo)
+        self.assertIn("screen", [f["name"] for f in at_head["functions"]])
+        self.assertEqual([f["name"] for f in changed["functions"]], ["screen"])
+
+    def test_at_skips_the_directories_a_walk_skips(self):
+        commit(self.repo, {
+            "pkg/vendor/v.py": function("vendored", 3),
+            "pkg/three-0.170.0/t.py": function("library", 3),
+            "pkg/dist/d.py": function("built", 3),
+        }, "copies")
+        data = run_json(MEASURE, "pkg", "--at", "HEAD", cwd=self.repo)
+        self.assertEqual(sorted(f["name"] for f in data["functions"]), ["long_one"])
+
+    def test_at_measures_a_skipped_directory_that_is_named(self):
+        commit(self.repo, {"pkg/vendor/v.py": function("vendored", 3)}, "copy")
+        data = run_json(MEASURE, "pkg/vendor", "--at", "HEAD", cwd=self.repo)
+        self.assertEqual([f["name"] for f in data["functions"]], ["vendored"])
+        data = run_json(MEASURE, "pkg/vendor/v.py", "--at", "HEAD", cwd=self.repo)
+        self.assertEqual([f["name"] for f in data["functions"]], ["vendored"])
+
     def test_at_an_older_ref_measures_that_version(self):
         git(self.repo, "checkout", "-q", "-b", "work")
         commit(self.repo, {"pkg/a.py": function("long_one", 3)}, "shorter")
@@ -113,7 +137,7 @@ class AtRefTest(unittest.TestCase):
         git(self.repo, "checkout", "-q", "-b", "work")
         proc = run(MEASURE, "pkg", "--changed", "--base", "main", "--compare", cwd=self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("no Python, TypeScript, JavaScript or HTML files to measure", proc.stdout)
+        self.assertIn("no Python, TypeScript, JavaScript, HTML, Kotlin, Swift, Java or shell files to measure", proc.stdout)
 
     def test_an_unknown_ref_is_a_broken_run_that_names_the_flag(self):
         proc = run(MEASURE, "pkg", "--at", "nowhere", cwd=self.repo)

@@ -28,13 +28,4 @@ class Thresholds:
 
 
 def exceeded(fm: FunctionMeasure, t: Thresholds) -> list[str]:
-    out = []
-    if fm.lines > t.lines:
-        out.append("lines")
-    if fm.cc > t.cc:
-        out.append("cc")
-    if fm.params > t.params:
-        out.append("params")
-    if fm.depth > t.depth:
-        out.append("depth")
-    return out
+    return [measure for measure in fm.judged() if getattr(fm, measure) > getattr(t, measure)]

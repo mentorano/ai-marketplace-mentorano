@@ -18,7 +18,7 @@ from contextlib import chdir, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from languages import PARSER_LANGUAGES, MeasureError, _git, language_of
+from languages import PARSER_LANGUAGES, MeasureError, _git, git_paths, language_of
 from typescript import find_typescript_package
 
 
@@ -64,12 +64,12 @@ class Revision:
         """The files that exist at ref under the given repository-relative paths."""
         if not pathspecs:
             return []
-        return _git(["ls-tree", "-r", "--name-only", self.ref, "--", *pathspecs], cwd=self.repo).splitlines()
+        return git_paths(["ls-tree", "-r", "--name-only", self.ref, "--", *pathspecs], cwd=self.repo)
 
     def changed_since(self, base: str, pathspecs: list[str]) -> list[str]:
         """Files committed between the merge-base with base and ref that still exist at ref."""
         since = merge_base(self.repo, base, self.ref)
-        changed = _git(["diff", "--name-only", since, self.ref, "--", *pathspecs], cwd=self.repo).splitlines()
+        changed = git_paths(["diff", "--name-only", since, self.ref, "--", *pathspecs], cwd=self.repo)
         return self.files(changed)
 
     def archive(self, relatives: list[str]) -> bytes:
