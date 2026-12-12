@@ -253,6 +253,17 @@ Small helpers for working with Claude Code.
   unless you ask otherwise. It never makes an artifact public or removes anyone.
   See [`plugins/utils/skills/share-artifact/SKILL.md`](plugins/utils/skills/share-artifact/SKILL.md).
 
+## Repository rules for other projects
+
+Some rules must hold for everyone who works in a repository, not only for you:
+when the clean-code skills run (after the code works and is reviewed), how
+merged branches and agent worktrees are cleaned up, and that the TODO file
+holds only open items. [`docs/repo-rules/`](docs/repo-rules/README.md) has one
+template per rule. Copy them into a repository's `.claude/rules/`, fill them in
+for that repository and commit them; Claude Code then loads them for everyone
+who clones it. The README there gives the steps, what to fill in per template,
+how to check that the rules load, and how to keep the copies current.
+
 ## Tests
 
 ```bash
@@ -308,6 +319,7 @@ plugins/<name>/
 run-tests.sh                       runs every suite in tests/
 tests/                             fixtures build real git repos; stubs fake `gh`
 CHANGELOG.md                       what changed in each plugin version
+docs/repo-rules/                   rule templates to copy into other repositories
 ```
 
 ## License
