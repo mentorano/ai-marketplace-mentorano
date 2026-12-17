@@ -113,8 +113,8 @@ Stress marks for Bulgarian text from the public
 network reads the whole sentence and marks every word of two or more syllables, on a CPU, offline
 after the first download. `stress.py` runs it through `uv` with the wheel and the model pinned to
 one Hugging Face commit (or through `$BGM_STRESS_PYTHON`), keeps the author's mark on a word marked
-once, writes numbers as words, and lists the words the model was unsure of. `--json` prints the bg-stress server's answer
-shape, so narrated-video uses it when no bg-stress server is set up. See
+once, writes numbers as words, and lists the words the model was unsure of. `--json` prints the text and its
+words in the form narrated-video reads; that plugin uses it when no bg-stress server is set up. See
 [`plugins/bgm-stress/skills/bgm-stress/SKILL.md`](plugins/bgm-stress/skills/bgm-stress/SKILL.md).
 
 ### branch-board

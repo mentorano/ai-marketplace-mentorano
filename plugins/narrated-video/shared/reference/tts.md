@@ -30,8 +30,9 @@ server is unsure of are printed on every run, cached or not, as
 `check: <word> (<source>, conf <conf>)` on stderr. No stress source (or a missing key) stops the line with
 exit 2 and the fix, ending `or pass --no-stress to voice this line without stress marks`.
 `--no-stress` voices it unmarked and warns
-`warning: --no-stress: this Bulgarian line goes to the voice without bg-stress`. Other languages
-are never sent to bg-stress.
+`warning: --no-stress: this Bulgarian line goes to the voice without automatic stress marks`
+(marks you or the lexicon put in stay).
+Other languages are never stressed.
 
 ## Backends and status
 
@@ -216,8 +217,9 @@ into one track, where the silence each take carries at its ends adds up and line
   with `xargs -P 1`, while `tts.py --parallel 3` sends one line's takes 3 at a time.
 - `tts.py` retries on 408, 429, 500, 502, 503 and 504, up to 6 tries, with a backoff of
   `3 * 2^i + random` seconds and a 180 s timeout per request.
-- An answer without audio is retried too. The message names its `finishReason` and the first
-  200 characters of any text part, so a refusal or a filter shows in the log.
+- An answer without audio is retried too. The message names the reason the API gives
+  (`status` on the Interactions transport, `finishReason` or `blockReason` on `:generateContent`) and
+  the first 200 characters of any text part, so a refusal or a filter shows in the log.
 - An empty input text exits 2 with a message; it is not sent.
 
 ## Cut-off lines and duration estimates

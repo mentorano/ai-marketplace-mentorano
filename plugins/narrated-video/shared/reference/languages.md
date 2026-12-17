@@ -87,38 +87,41 @@ lexicon is `shared/examples/lexicon-bg.json`; pass it with
 
 ### Automatic stress
 
-- Every Bulgarian line goes through bg-stress before TTS: `tts.py` with a `bg` language tag
+- Every Bulgarian line gets its stress marks before TTS: `tts.py` with a `bg` language tag
   (`bg`, `bg-BG`, `BG_bg`), and pitch-video's `build.py` for a storyboard whose `language` is
   Bulgarian. The order is: the lexicon, the precomposed ѝ/ѐ split, acute U+0301 → grave U+0300,
-  then the grave marks of the stress source (below). The lexicon's own marks and the ones you write reach the server
-  as given and are kept: a word you marked keeps exactly your marks, also where the server drops
-  them (it drops the mark of a one-vowel word: „сѐ“ came back „се“) or puts its own. The marks
+  then the grave marks of the stress source (below). The lexicon's own marks and the ones you write
+  are kept: a word you marked keeps exactly your marks, also where the source drops them (the server
+  drops the mark of a one-vowel word: „сѐ“ came back „се“) or puts its own. One exception: when the local model writes a number as words and the
+  marked word then occurs a different number of times, the model's marks stay. The marks
   go to the voice only; subtitles and captions keep the text.
 - Only a cache miss needs a stress source, tried in this order: `BG_STRESS_URL` in the
-  environment, plus `BG_STRESS_API_KEY` unless the server is local (127.0.0.1, localhost, ::1);
-  the bg-stress plugin installed (the client of a private server, so most readers do not have it),
-  from which the address and the key login are read; the
-  bgm-stress plugin installed (`$BGM_STRESS_CLIENT` overrides where its `stress.py` is), which
-  runs the public bgmstress model locally through `uv`. Without any, the command stops with exit 2
-  before any TTS request and prints what to set.
+  environment; the bg-stress plugin (the client of a private server, so most readers do not have it),
+  from which the address is read; the bgm-stress plugin, which runs the public bgmstress model locally through `uv`. Without any, the command stops with exit 2
+  before any TTS request and prints what to set. Each plugin is looked for among the
+  installed plugins, then in a sibling checkout; a path in `$BG_STRESS_CLIENT` or `$BGM_STRESS_CLIENT`
+  replaces that search, and a wrong path means that plugin is not found. A remote server gets the
+  text of the line; a local one and bgm-stress mark it on this machine (the TTS request is separate).
+- A server that is not local (127.0.0.1, localhost, ::1) gets a key: `BG_STRESS_API_KEY`, else the
+  one the bg-stress plugin reads. Point `BG_STRESS_URL` only at a server you trust with it.
 - The bgmstress model has no dictionary and decides every word from the sentence. It writes
   numbers, dates and units as words for the voice („7 часа“ → „сѐдем часа̀“), keeps your marks,
   and is weaker than the bg-stress server on homographs whose meaning lies outside the sentence
   („нямам па̀ра“ for пара̀): listen to them, and mark them in the spoken text. Its unsure words come
   back as checks with source `model`.
 - Answers are cached locally, one file per text (`tts/stress/` next to a storyboard, `.stress/`
-  next to a `tts.py` output), so a rebuild sends no request for an unchanged line. A server
-  model change needs the cache folder deleted.
-- The server marks some words with low confidence: homographs and unknown words under 0.7. These
-  come back as `stress check:` (pitch) or `check:` (tutorial) lines; listen to them. A pitch build
-  prints them only when the server answered now: on a cache hit it prints none, and
+  next to a `tts.py` output), so a rebuild asks nothing for an unchanged line. The cache does not look at the source: after a
+  change of the server's model, or from one source to the other, delete the folder to have the lines
+  marked again (each file records its `source`).
+- Some words come back with low confidence, under 0.7: homographs and unknown words from the
+  server, any word from the local model. These come back as `stress check:` (pitch) or `check:` (tutorial) lines; listen to them. A pitch build
+  prints them only when the source answered now: on a cache hit it prints none, and
   `film_lint.py` lists them from the cache. Fix a wrong
   one in the spoken text only (`tts` in a pitch storyboard, `say` on a tutorial beat).
-- „дали“ is always a check word, because the server swaps it both ways with full confidence: it
-  marked the particle „Питайте далѝ има…“ and the verb „Те ми да̀ли пари“ (2026-10-29). A „да̀ли“
-  gets the pitch hint „дали marked да̀ли; if it is the verb, mark далѝ“, a „далѝ“ a plain
-  `check: дали (homograph, conf 1.00)`. Write the right one yourself: the particle „да̀ли“, the
-  verb „далѝ“. A „далѝ“ you marked is not listed again; a „да̀ли“ always is.
+- „дали“ is always a check word. The particle („Питайте далѝ има…“) and the verb („Те ми далѝ
+  пари“) are both „далѝ“, but the server and the local model mark the verb „да̀ли“, the server with
+  full confidence (2026-12-17). A „да̀ли“ gets the pitch hint „дали marked да̀ли; if it is the verb, mark далѝ“, a „далѝ“ a plain
+  check with its source and confidence (`check: дали (homograph, conf 1.00)` from the server). Write „далѝ“ yourself where it came back wrong. A „далѝ“ you marked is not listed again; a „да̀ли“ always is.
 - A narration is mostly in the third person and the present tense, so check verb homographs against
   that: the server marked „търсѝ“ (the imperative) at confidence 0.995 where the narration meant
   „тъ̀рси“ (looks for). Write the stress you mean in the spoken text; a confidence score does
@@ -128,7 +131,7 @@ lexicon is `shared/examples/lexicon-bg.json`; pass it with
   turns on one word, and check them with `transcribe.py --language bg-BG`.
 - The tutorial `tts.py` log line ends with `stress: <n> marks, bg-stress` (`bgm-stress` for the local model, or `cached`), or
   `stress: off (--no-stress)`: the marks in the text the voice got.
-- Opt-out, loud, for a draft while the server is down: `tts.py --no-stress`, `build.py
+- Opt-out, loud, for a draft with no stress source at hand: `tts.py --no-stress`, `build.py
   --no-stress`, or `"stress": false` in a pitch storyboard. Homographs are then misread.
 
 ### Spoken variants with `say`

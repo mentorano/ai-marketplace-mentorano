@@ -6,6 +6,11 @@ file keeps the history.
 
 ## 3amigos
 
+### 0.9.1
+
+The setup counts a Gemini model as available through `agy` only when its id also has the configured
+effort, as the panel does. The plugin description names the setup skill.
+
 ### 0.9.0
 
 The second Gemini model is `gemini-4-argon` again, not `gemini-4-carbon`: Argon is on all three
@@ -66,14 +71,23 @@ Gemini may make up to two paid fallback requests.
 
 ## bgm-stress
 
+### 0.1.1
+
+The description says when to use the skill without assuming the reader knows bg-stress, and `--json`
+is described by the fields it has.
+
 ### 0.1.0
 
 New plugin: stress marks for Bulgarian text from the public `monydochev/bgmstress` model (MIT,
 CPU, offline after the first download). `stress.py` runs it through `uv` with the wheel and the
 model pinned to one Hugging Face commit, or through `BGM_STRESS_PYTHON`; plain output with the
-unsure words on stderr, or `--json` in the bg-stress server's answer shape.
+unsure words on stderr, or `--json`: the part of the bg-stress server's answer that narrated-video reads.
 
 ## branch-board
+
+### 0.1.2
+
+The plugin's own description is the same as the marketplace's; nothing else changed.
 
 ### 0.1.1
 
@@ -84,6 +98,13 @@ is answered or left on purpose.
 
 ## captain
 
+### 0.37.2
+
+The kickoff grant is named by its rule, R10, in the guard's messages, the comments and
+`reference/queue.md`; it carried an ID that another rule of the audit already had. The references agree with each other and
+with the guard: which Codex model and effort a vote uses, that a kickoff grant is enough for cowboy's
+merge into `main`, and that the guard tells an order from a statement only by a short word list.
+
 ### 0.37.1
 
 The audit of main's Bash calls allows `new-session-tab.py --self-review='self-review: …'` (utils
@@ -92,8 +113,8 @@ The audit of main's Bash calls allows `new-session-tab.py --self-review='self-re
 ### 0.37.0
 
 The owner's kickoff grants the merge into the default branch and the deploys the owner names (R10,
-`reference/queue.md` § Kickoff grants). The start words `merge=<branch>` and `deploy=<stages>`
-(`/captain 1h merge=master deploy=test,prod`), or the same asked in the owner's own words ("merged into
+`reference/queue.md` § Kickoff grants). The start words `merge=<branch>` and `deploy=<stages>` of a typed
+`/captain` (`/captain 1h merge=master deploy=test,prod`), or the same asked in the owner's own words ("merged into
 master and deployed to test and prod"), in the `/captain` prompt or in the plain message that
 names the captain and starts the run: main merges and deploys after the R5 gate and green
 tests, without queueing and without asking for `/captain merge`. The guard records the merge
@@ -284,6 +305,10 @@ type `/clear`, then `/captain resume` (R21, `reference/handoff.md`).
 
 ## clean-code
 
+### 0.11.1
+
+The plugin's own description is the same as the marketplace's; nothing else changed.
+
 ### 0.11.0
 
 New skill `e2e-use-cases`: the functionality written as use cases in `docs/testing` (tags for
@@ -355,6 +380,14 @@ inline scripts on one HTML line count that line once.
 
 ## narrated-video
 
+### 0.10.1
+
+The docs, help texts and warnings speak of stress marks, not only of bg-stress, since the bgm-stress
+plugin may have given them. `languages.md` had the stress of one common particle wrong; it is
+stressed like its verb homograph. The stress cache is kept when the source
+changes; delete it to have the lines marked again. The order of the stress sources and the key rule are
+written as the code has them.
+
 ### 0.10.0
 
 A Bulgarian line needs no server any more: when no bg-stress server (`BG_STRESS_URL`) and no
@@ -371,6 +404,11 @@ The defragmenter self-reviews before its report: every rule a removed line carri
 file that stays or is named under **Removed**.
 
 ## utils
+
+### 0.13.1
+
+The plugin description names `new-session-tab`; that skill explains `HANDSHAKE-FILE` fully, and the
+hook's text says that a subagent is checked after a write of any file.
 
 ### 0.13.0
 

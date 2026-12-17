@@ -43,7 +43,8 @@ Read only. Run each check exactly in these forms. Do not guess a result.
 - **agy.** `~/.local/bin/agy --help >/dev/null 2>&1`; if that fails, `command -v agy`, then
   `agy --help >/dev/null 2>&1`. It counts only when `--help` exits 0. Then run `<agy> models`
   with the Bash tool timeout set to 15 s (macOS has no `timeout` binary). Note whether it lists
-  an id that starts with `gemini-4-neon` and one that starts with `gemini-4-argon`. These are
+  an id that starts with `gemini-4-neon` and one that starts with `gemini-4-argon`, each ending in
+  `-<gemini.effort>` (default `medium`): the panel uses no id of another effort. These are
   the default `gemini.model` and `gemini.model_fallback`. When
   `python3 <panel skill dir>/scripts/panel.py --show-config` shows other values, check and name
   those two models instead of Neon and Argon everywhere in this skill.
@@ -189,7 +190,7 @@ For `agy`, say that the owner installs and logs in to the Antigravity CLI by its
    - "No fallback" → `none`.
    The dialog can hide the detect lines shown before it, so each option's description repeats
    its own detect result in a few words. When `agy` passed detect and `agy models` lists a
-   `gemini-4-argon` id but no `gemini-4-neon` id, ask instead: "agy has no Neon, so
+   `gemini-4-argon` id of the configured effort but no such `gemini-4-neon` id, ask instead: "agy has no Neon, so
    Neon comes only through the fallback. What should Gemini fall back to?" The `none` option
    then says that Gemini will answer only with Argon through `agy`.
    The recommendation is the project's signal (section 2) when its detect passed; else
@@ -245,7 +246,9 @@ For `agy`, say that the owner installs and logs in to the Antigravity CLI by its
      Efforts: Codex `low`, `medium`, `high`, `xhigh`; Opus and Fable `low`, `medium`, `high`,
      `xhigh`, `max`; Gemini `low`, `medium`, `high`. Opus and Fable take no model: the Agent
      call knows only the aliases `opus` and `fable`. Reject anything else and ask again.
-   Use only model ids the owner typed, or ids checked in this run (`agy models`, or the Codex
+   When the Gemini model or effort changes here in a full setup, look again in `agy models` for an
+   id of that effort and say what `agy` can now answer; the models-only path skips this check, as it
+   skips detect. Use only model ids the owner typed, or ids checked in this run (`agy models`, or the Codex
    ids in `~/.codex/models_cache.json`); never a guessed id.
 8. Only when the project config is written and
    `git -C <main checkout> check-ignore -q .claude/3amigos.local.json` exits non-zero:

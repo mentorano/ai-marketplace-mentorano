@@ -1,6 +1,6 @@
 ---
 name: bgm-stress
-description: Use when Bulgarian text needs stress marks and no bg-stress server is set up, or the user asks for the local or offline model — for TTS, narration, a reading aid or a check of where the stress falls — e.g. "stress-mark this Bulgarian text with the local model", "bgmstress", "offline stress marks", or before Bulgarian text goes to a voice that misreads words such as ча̀са / часа̀. Runs the public bgmstress model (CPU, MIT) through uv; never place the marks by hand.
+description: Use when Bulgarian text needs stress marks (when the bg-stress plugin is installed, that one goes first, unless the user asks for the local or offline model) — for TTS, narration, a reading aid or a check of where the stress falls — e.g. "stress-mark this Bulgarian text with the local model", "bgmstress", "offline stress marks", or before Bulgarian text goes to a voice that misreads words such as ча̀са / часа̀. Runs the public bgmstress model (CPU, MIT) through uv; never place the marks by hand.
 ---
 
 # Stress marks for Bulgarian text with the bgmstress model (bgm-stress)
@@ -18,7 +18,7 @@ that matter. Run the script; if it fails, say so.
 
 ```bash
 python3 <skill dir>/stress.py "Срещата е в 7 часа."          # Срѐщата е в сѐдем часа̀.
-python3 <skill dir>/stress.py --json < text.txt               # the bg-stress server's answer shape
+python3 <skill dir>/stress.py --json < text.txt               # one JSON object: text and words
 python3 <skill dir>/stress.py --style plus "Той ще говори."   # '+' before the stressed vowel
 ```
 

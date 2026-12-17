@@ -72,11 +72,13 @@ a video in a local page, to act on the comments, or to rebuild a narrated video 
 - `ffmpeg` and `ffprobe` on `PATH`. `drawtext` is not needed; cards are PNGs. `pitch-video`
   also uses `libx264`, `ebur128`, `silencedetect`, `loudnorm` and `xstack`.
 - For Bulgarian narration, for lines not yet in the local stress cache, one of: a bg-stress
-  server set by `BG_STRESS_URL` (plus `BG_STRESS_API_KEY` unless it is local); the `bg-stress`
-  plugin installed; or the `bgm-stress` plugin installed, which runs the public bgmstress model on
-  the CPU through `uv` (no server, no key). They are tried in that order. The bg-stress
+  server set by `BG_STRESS_URL`; the `bg-stress` plugin; or the `bgm-stress` plugin, which runs the
+  public bgmstress model on the CPU through `uv` (no server, no key). They are tried in that order;
+  where a plugin is looked for and which key a server gets is in
+  [languages.md](shared/reference/languages.md#automatic-stress). The bg-stress
   server and plugin are private, so bgm-stress is the one to install. `--no-stress` (or
-  `"stress": false`) builds without any, with a warning.
+  `"stress": false`) builds without any, with a
+  warning.
 - A web app running locally. Recording refuses non-local addresses unless `ALLOW_REMOTE=1`
   (`tutorial-video`) or `--allow-remote` (`pitch-video`).
 

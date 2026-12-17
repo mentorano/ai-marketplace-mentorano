@@ -104,6 +104,11 @@ class MarketplaceManifestTest(unittest.TestCase):
             with self.subTest(plugin=entry["name"]):
                 self.assertEqual(entry["version"], self.plugin_manifest(entry["name"])["version"])
 
+    def test_descriptions_agree_between_the_two_manifests(self):
+        for entry in self.local_entries():
+            with self.subTest(plugin=entry["name"]):
+                self.assertEqual(entry["description"], self.plugin_manifest(entry["name"])["description"])
+
     def test_third_party_plugins_are_pinned_to_a_reviewed_commit(self):
         # Someone else's repo can change under us; an unpinned entry would ship that change unreviewed.
         for entry in self.third_party_entries():

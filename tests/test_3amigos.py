@@ -516,19 +516,29 @@ class SkillTextTest(unittest.TestCase):
             with self.subTest(needle=needle):
                 self.assertIn(needle, setup)
 
-    def test_defaults_version_equals_the_plugin_version(self):
+    def test_defaults_version_is_the_version_that_last_changed_a_default(self):
+        """A changed default fails here until DEFAULTS_VERSION, the plugin version and this table move with it."""
         sys.path.insert(0, str(SCRIPTS))
         import amigos_config
+        self.assertEqual((amigos_config.DEFAULTS_VERSION, amigos_config.DEFAULTS), ("0.9.0", {
+            "panel": ["codex", "gemini", "fable"],
+            "codex": {"model": "gpt-6.3-astra", "effort": "medium"},
+            "opus": {"effort": "high"},
+            "fable": {"effort": "medium"},
+            "gemini": {"agy": True, "model": "gemini-4-neon", "model_fallback": "gemini-4-argon", "effort": "medium",
+                       "fallback": "none", "vertex": {"project": None, "location": "global"},
+                       "key_env": "GEMINI_API_KEY", "key_dotenv": None}}))
         plugin = json.loads((SCRIPTS.parents[2] / ".claude-plugin" / "plugin.json").read_text())
-        self.assertEqual(amigos_config.DEFAULTS_VERSION, plugin["version"])
+        as_numbers = [tuple(map(int, v.split("."))) for v in (amigos_config.DEFAULTS_VERSION, plugin["version"])]
+        self.assertLessEqual(*as_numbers)
 
-    def test_version_is_0_9_0_in_both_manifests(self):
+    def test_the_version_agrees_in_both_manifests(self):
         plugin = json.loads((SCRIPTS.parents[2] / ".claude-plugin" / "plugin.json").read_text())
-        self.assertEqual(plugin["version"], "0.9.0")
+        self.assertEqual(plugin["version"], "0.9.1")
         self.assertIn("gemini", plugin["keywords"])
         market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
         entry = next(p for p in market["plugins"] if p["name"] == "3amigos")
-        self.assertEqual(entry["version"], "0.9.0")
+        self.assertEqual(entry["version"], "0.9.1")
         self.assertEqual(entry["description"], plugin["description"])
 
     def test_setup_runs_the_project_scan_script_not_a_shell_search(self):

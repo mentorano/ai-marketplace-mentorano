@@ -255,7 +255,7 @@ def transport_of(choice):
 
 
 def stress_of(norm, base, a, *, network=True, write=True):
-    """The bg-stress client of a Bulgarian storyboard, its cache in <storyboard folder>/tts/stress/; None for
+    """The stress client of a Bulgarian storyboard, its cache in <storyboard folder>/tts/stress/; None for
     another language or when opted out (--no-stress, "stress": false), then the loud warning, once per run.
     network=False: cache only, a miss makes the line "pending" (status, film_lint)."""
     if not bg_stress.is_bulgarian(norm.get("language")):
@@ -265,7 +265,7 @@ def stress_of(norm, base, a, *, network=True, write=True):
         n = sum(1 for seg in norm["segments"] for it in items_of(seg)
                 if it["kind"] == "say" and bg_stress.has_cyrillic(it["speak"]))
         why = "--no-stress" if flag else '"stress": false'
-        print(f"WARNING: stress marks are OFF ({why}): {n} Bulgarian line(s) go to the voice without bg-stress, "
+        print(f"WARNING: stress marks are OFF ({why}): {n} Bulgarian line(s) go to the voice without automatic stress marks, "
               "homographs will be misread; pieces made with stress on become stale", file=sys.stderr)
         return None
     return bg_stress.Stresser(Path(base) / "tts" / "stress", write=write, network=network)
@@ -432,10 +432,10 @@ def run_tts(job, norm, tts_dir, parallel, transport_flag):
 
 
 def refuse_pending(jobs):
-    """Never voice, nor use the old take of, a Bulgarian line that bg-stress has not stressed yet."""
+    """Never voice, nor use the old take of, a Bulgarian line that is not stressed yet."""
     for j in jobs:
         if j.get("stress") == "pending":
-            die(f"stress pending for {j['label']}: not voiced without bg-stress marks (internal error: a voicing "
+            die(f"stress pending for {j['label']}: not voiced without stress marks (internal error: a voicing "
                 "command must open the board online)", 2)
 
 
@@ -2596,7 +2596,7 @@ def parse_args(argv=None):
         s.add_argument("--gemini-transport", choices=["interactions", "generate"],
                        help="passed to tts.py; default tts.py's (interactions)")
         s.add_argument("--no-stress", action="store_true",
-                       help="Bulgarian lines go to the voice without bg-stress marks (other keys: pieces go stale)")
+                       help="Bulgarian lines go to the voice without automatic stress marks (other keys: pieces go stale)")
         return s
 
     s = board("voice", "voice only: TTS, .voice.wav, .timeline.json, .md")

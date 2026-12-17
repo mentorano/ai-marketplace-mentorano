@@ -2710,7 +2710,7 @@ class StressKeys(StressMocked):
         self.assertEqual(job["stress"], "off")
         self.assertEqual(FakeStresser.made, [])
 
-    def test_opt_out_gives_the_050_keys_loudly(self):
+    def test_opt_out_gives_the_keys_of_the_unmarked_text_loudly(self):
         acute = BG_A.replace("парата", "па́рата")
         segs = [{"id": "a", "slide": {"layout": "title", "title": "T"}, "say": [BG_A, acute]}]
         for name, top, flag in (("storyboard", {"stress": False}, False), ("flag", {}, True)):
@@ -2722,11 +2722,11 @@ class StressKeys(StressMocked):
                 self.assertIsNone(s)
                 why = "--no-stress" if flag else '"stress": false'
                 self.assertIn(f"WARNING: stress marks are OFF ({why}): 2 Bulgarian line(s) go to the voice without "
-                              "bg-stress", err.getvalue())
+                              "automatic stress marks", err.getvalue())
                 jobs, where = self.jobs_of(norm, s)
                 for k, text in enumerate((BG_A, acute)):
                     job = jobs[where[(0, k)]]
-                    self.assertEqual(job["said"], text)  # no ACUTE→GRAVE either: the 0.5.0 bytes
+                    self.assertEqual(job["said"], text)  # no ACUTE→GRAVE either
                     self.assertEqual(job["key"], self.key_of_text(norm, job, build.sent_text(text, {})[0]))
                     self.assertEqual(job["stress"], "off")
         self.assertEqual(FakeStresser.made, [])
@@ -2821,7 +2821,7 @@ class StressSent(StressMocked):
                 with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
                     call()
                 self.assertEqual(cm.exception.code, 2)
-                self.assertIn("stress pending for segment a line 0: not voiced without bg-stress marks", err.getvalue())
+                self.assertIn("stress pending for segment a line 0: not voiced without stress marks", err.getvalue())
         self.assertEqual(self.calls(), [])
 
 

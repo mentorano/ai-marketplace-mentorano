@@ -928,7 +928,7 @@ class BulgarianStressTest(unittest.TestCase):
         self.assertEqual(sent, [tts.sent_text(text, spoken)[0]])
         self.assertIn("́", sent[0])  # no ACUTE -> GRAVE with stress off
         never.assert_not_called()
-        self.assertIn("warning: --no-stress: this Bulgarian line goes to the voice without bg-stress", err)
+        self.assertIn("warning: --no-stress: this Bulgarian line goes to the voice without automatic stress marks", err)
 
     def test_prepared_skips_lexicon_and_stress(self):
         never = mock.Mock(side_effect=AssertionError("no Stresser with --prepared"))

@@ -40,12 +40,9 @@ NOTIFY_TMPL = SETUP_DIR / "notify.sh.tmpl"
 # the owner review page, 2026-11-18; to 24,500 for the R10 kickoff grants, 2026-12-16).
 SKILL_MAX_LINES = 500
 SKILL_MAX_CHARS = 24_500
-# PR1: the owner's real kickoff of 16.12.2026, its branch name neutral (a plain prompt, the model then
-# calls the skill)
-REAL_KICKOFF = ("продължи feature-x - започсни с деплоя на test и тестването с e2e, "
-                "работиш с капитан скила, селф ревю и codex astr 6.3 medium за ревюта, крайна цел "
-                "всичко да е изстесвано и доказано почистено мържанот в мастър и деплойанто и на "
-                "двете среди!")
+# a plain prompt that names the captain (the model then calls the skill), typing slips included
+PLAIN_KICKOFF = ("продължи feature-x, пусни и e2e тестовете, работи с капитан скила, накрая искам "
+                 "всичко мържанот в мастър и деплойнато на test")
 AGENTS_DIR = ROOT / "plugins" / "captain" / "agents"
 CACHE_SKILL = "/Users/x/.claude/plugins/cache/m/captain/0.1.0/skills/captain"
 FIXTURE_ARGS = ("--repo", "/repo", "--skill-root", CACHE_SKILL)
@@ -471,7 +468,7 @@ class AuditInputTest(unittest.TestCase):
                          ["02T13:05", "02T13:08", "02T13:11", "03T02:01", "03T03:01", "03T03:02"])
 
     def test_the_owner_kickoff_grants_the_merge(self):
-        # PR1, the owner 16.12.2026: a kickoff that asks for the merge grants it for the run
+        # a kickoff that asks for the merge grants it for the run
         def record(kind: str, ts: str, **extra) -> str:
             return json.dumps({"type": kind, "timestamp": f"2026-12-16T{ts}.000Z", "cwd": "/repo",
                                **extra})
@@ -485,7 +482,7 @@ class AuditInputTest(unittest.TestCase):
         result = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "s1",
                                                "content": "ok"}]}
         path = self.write("kickoff.jsonl", [
-            record("user", "07:00:00", message=owner(REAL_KICKOFF)),
+            record("user", "07:00:00", message=owner(PLAIN_KICKOFF)),
             record("assistant", "07:00:30", message=push),                # pending only
             record("user", "07:00:35", message={"role": "user", "content": [
                 {"type": "text", "text": None}]}),                        # Codex r1 F10: no crash
@@ -1803,7 +1800,6 @@ class GuardHookTest(unittest.TestCase):
             self.assertIn(needle, reason)
 
     def test_the_owner_kickoff_grants_the_merge_into_the_default_branch(self):
-        # PR1, the owner 16.12.2026: "if I said I want a deploy and a merge ..."
         self.branches()
         self.git("checkout", "-q", "main")
         push = "git push origin main"
@@ -1835,7 +1831,7 @@ class GuardHookTest(unittest.TestCase):
         self.branches()
         self.git("checkout", "-q", "main")
         push = "git push origin main"
-        self.prompt(REAL_KICKOFF.replace("мастър", "main"))
+        self.prompt(PLAIN_KICKOFF.replace("мастър", "main"))
         self.assertFalse(self.denied(self.pre(*self.EDIT)))  # no captain mode yet
         result = self.skill("captain:captain", "")
         self.assertIn("merge into `main` granted",
@@ -2556,10 +2552,10 @@ class GeminiPanelTextTest(unittest.TestCase):
 
     def test_versions_match(self):
         plugin = json.loads(read_text(PLUGIN_DIR / ".claude-plugin" / "plugin.json"))
-        self.assertEqual("0.37.1", plugin["version"])  # bumped when the audit began to allow --self-review
+        self.assertEqual("0.37.2", plugin["version"])  # bumped when the kickoff grant took the name of its rule
         manifest = json.loads(read_text(ROOT / ".claude-plugin" / "marketplace.json"))
         entry = next(p for p in manifest["plugins"] if p["name"] == "captain")
-        self.assertEqual("0.37.1", entry["version"])
+        self.assertEqual("0.37.2", entry["version"])
 
     def test_consensus_md_follows_the_effective_panel(self):
         text = self.flat(self.CONSENSUS_MD)

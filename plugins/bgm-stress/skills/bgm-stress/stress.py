@@ -5,7 +5,7 @@ Usage:
   stress.py [--json] [--style grave|acute|plus] [text]      (stdin when no text is given)
 
 Plain output: the marked text, then one `check: <word> (model, conf <c>)` line on stderr for every word the
-model was unsure of. --json: one object in the bg-stress server's answer shape,
+model was unsure of. --json: one object, the part of the bg-stress server's answer that narrated-video reads,
   {"text": <marked text>, "words": [{"word", "idx", "source", "conf"}]}
 where idx is the stressed vowel (0 = first), source is model, given (the author's own mark) or fixed (a word the
 number normalizer wrote), and conf is the model's probability for that vowel.
@@ -98,7 +98,7 @@ def _conf(word: dict) -> float:
 
 
 def server_words(words: list) -> list[dict]:
-    """bgmstress analyze() words in the bg-stress server's shape: word, idx, source, conf."""
+    """bgmstress analyze() words with the bg-stress server's names: word, idx, source, conf."""
     return [{"word": w.get("word"), "idx": w.get("vowel"), "source": SOURCES.get(w.get("source"), w.get("source")),
              "conf": _conf(w)}
             for w in words if isinstance(w, dict)]
@@ -112,7 +112,7 @@ def doubtful(words: list[dict]) -> list[dict]:
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Bulgarian stress marks from the bgmstress model")
     parser.add_argument("text", nargs="?", help="the text (default: stdin)")
-    parser.add_argument("--json", action="store_true", help="print the bg-stress server answer shape")
+    parser.add_argument("--json", action="store_true", help="print one JSON object: the text and its words")
     parser.add_argument("--style", choices=STYLES, default="grave",
                         help="grave U+0300 (default), acute U+0301, or plus: '+' before the stressed vowel")
     return parser.parse_args(argv)

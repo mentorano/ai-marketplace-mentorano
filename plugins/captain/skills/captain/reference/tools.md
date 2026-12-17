@@ -213,14 +213,17 @@ account".
 
 **Model choice:** the agent that launches the Codex call chooses the model itself: the
 `captain:runner` for a review or a consult, a writer for its own mini-consensus, main for a
-direct call. Terra unless the task is creative or research; then astra. Every such agent
+direct call. `gpt-6.1-terra` for a review or a consult, `gpt-6.3-astra` for a vote,
+`gpt-6-astra` for a creative or research task. Every such agent
 writes the choice and a one-line reason to its report (`Model: <full id> <effort> — <reason>`)
 and main records that line in `run.md`; for its own call main writes the line there itself. Main's prompt to a runner states this rule and the
 task, never a chosen model.
 
 **Effort (EF1):** terra `-c model_reasoning_effort=high` for a review (R6, R7), `medium` for a
-quick consult and a mini-consensus vote (R9); a full consensus vote runs through `panel.py`
-at `high` (EF2). Astra: `medium`, `high` only for a very complex creative or research task. The flag is always passed: `~/.codex/config.toml` defaults to
+quick consult. `gpt-6.3-astra`: `medium` for a vote (R9). A full consensus through 3amigos uses
+each voter's effort from the 3amigos config (Codex `medium` by default); captain passes
+another one only when the owner asked for it for this task.
+`gpt-6-astra`: `medium`, `high` only for a very complex creative or research task. The flag is always passed: `~/.codex/config.toml` defaults to
 `high`. Use Codex freely; there is no quota to save. Only the usage-limit fallback below
 applies.
 **Why:** 30.10.2026: the owner moved the captain skill's Codex calls to terra: it reviews

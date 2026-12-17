@@ -1,7 +1,7 @@
 {
   "name": "bgm-stress",
-  "description": "Stress marks for Bulgarian text from the public bgmstress model (monydochev/bgmstress on Hugging Face, MIT): one neural network that reads the whole sentence, runs on a CPU and works offline after the first download. A standard-library script runs it through uv with a pinned wheel and model revision, keeps the author's mark on a word marked once, writes numbers as words and lists the words the model was unsure of. narrated-video uses it when no bg-stress server is set up.",
-  "version": "0.1.0",
+  "description": "Stress marks for Bulgarian text from the public bgmstress model (monydochev/bgmstress on Hugging Face, MIT): one neural network that reads the whole sentence, runs on a CPU and works offline after the first download. A standard-library script runs it through uv with a pinned wheel and model revision, keeps the author's mark on a word marked once, writes numbers as words and lists the words the model was unsure of. narrated-video uses it for Bulgarian narration.",
+  "version": "0.1.1",
   "license": "MIT",
   "author": {
     "name": "Ivan Dachev",

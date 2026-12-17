@@ -13,10 +13,10 @@ Usage: tts.py <in.txt> <out.wav> [--backend auto|gemini|vertex] [--gemini-transp
 
 The output is a 24 kHz mono wav; --trim or --loudnorm runs the kept take through ffmpeg into 48 kHz mono.
 
-A Bulgarian line (--language bg, bg-BG, ...) gets its stress marks (grave U+0300) from the bg-stress server
-before any TTS request: lexicon spellings, precomposed ѝ/ѐ split, acute -> grave, then bg-stress (see
-bg_stress.py for where the server and key come from). Answers are cached in --stress-cache (default
-<outfile folder>/.stress); the words to check are printed on every run. A missing server or key is an error
+A Bulgarian line (--language bg, bg-BG, ...) gets its stress marks (grave U+0300) before any TTS
+request: lexicon spellings, precomposed ѝ/ѐ split, acute -> grave, then a bg-stress server or the bgm-stress
+plugin's local model (see bg_stress.py for the order). Answers are cached in --stress-cache (default
+<outfile folder>/.stress); the words to check are printed on every run. No stress source, or a missing key, is an error
 before any TTS request; --no-stress sends the line without marks.
 A Bulgarian line's log line ends with its stress field: "stress: <n> marks, bg-stress|bgm-stress|cached|prepared" or
 "stress: off (--no-stress)".
@@ -105,9 +105,9 @@ POST_RATE = 48000
 LOUDNORM_RANGE = (-70.0, -5.0)
 FFMPEG_HINT = "--trim and --loudnorm need ffmpeg on PATH (brew install ffmpeg, apt install ffmpeg)"
 STRESS_OPT_OUT = "or pass --no-stress to voice this line without stress marks"
-NO_STRESS_WARNING = "warning: --no-stress: this Bulgarian line goes to the voice without bg-stress"
-PREPARED_REFUSED = ("--prepared: a Bulgarian line without stress marks is not voiced; stress it with "
-                    "bg-stress (build.py does; a hand-run tts.py should drop --prepared), or pass --no-stress to voice "
+NO_STRESS_WARNING = "warning: --no-stress: this Bulgarian line goes to the voice without automatic stress marks"
+PREPARED_REFUSED = ("--prepared: a Bulgarian line without stress marks is not voiced; stress it "
+                    "first (build.py does; a hand-run tts.py should drop --prepared), or pass --no-stress to voice "
                     "it without stress marks")
 # A word as the --prepared guard sees it: letters with their combining marks; the vowels of Bulgarian.
 MARKED_WORD = re.compile(r"[\w\u0300\u0301]+")
@@ -269,7 +269,7 @@ def stress_input(text, spoken):
 def prepared_text(text, spoken, language, stresser):
     """Returns (the text TTS receives, the precomposed grave counts).
 
-    Bulgarian with a stresser: stress_input, then bg-stress when the text has a Cyrillic letter, then the split
+    Bulgarian with a stresser: stress_input, then the stress source when the text has a Cyrillic letter, then the split
     again as a guard (the server writes combining U+0300). Else exactly sent_text."""
     if stresser is None or not bg_stress.is_bulgarian(language):
         return sent_text(text, spoken)
@@ -526,8 +526,8 @@ def parse_args(argv=None):
                    help="normalise the kept take to LUFS, e.g. -16; 0: off")
     p.add_argument("--check-credentials", action="store_true", help="print the credential kind, then exit")
     p.add_argument("--no-stress", action="store_true",
-                   help="send a Bulgarian line without bg-stress marks (homographs will be misread)")
-    p.add_argument("--stress-cache", metavar="DIR", help="bg-stress answers cache; default <outfile folder>/.stress")
+                   help="send a Bulgarian line without automatic stress marks (homographs will be misread)")
+    p.add_argument("--stress-cache", metavar="DIR", help="cache of the stress answers; default <outfile folder>/.stress")
     p.add_argument("--prepared", action="store_true", help=argparse.SUPPRESS)
     a = p.parse_args(argv)
     if not (a.check_credentials or (a.infile and a.outfile)):

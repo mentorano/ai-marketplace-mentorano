@@ -145,8 +145,8 @@ local page with WebAudio beeps and `window.__state()` to record).
    the budget (`OVER the budget: …`) or a piece check failed (also, for `piece` and `assemble`,
    a segment over its `maxSecs` or a stale or missing piece), or a TTS request, a `oneTake`
    split or an ffmpeg step failed, and then nothing may be built; exit 2 a bad storyboard, usage, a
-   missing tool, another `build.py` holding a lock, or a Bulgarian line that bg-stress could not
-   mark (see [Voice](#voice)). `--transcribe` writes `.said.txt`, transcribed per segment.
+   missing tool, another `build.py` holding a lock, or a Bulgarian line that could not be
+   stressed (see [Voice](#voice)). `--transcribe` writes `.said.txt`, transcribed per segment.
 9. **Check with numbers** and keep them for the report:
    ```bash
    L=tmp/claude-logs/check-$(date +%Y%m%d-%H%M%S).log; "$PY" "$S/check.py" "$SB" --hear > "$L" 2>&1; tail -n 40 "$L"
@@ -187,16 +187,16 @@ local page with WebAudio beeps and `window.__state()` to record).
   voice, model, the kept take's seed, takes, temperature, seconds, characters, s/char and time.
 - **Bulgarian lines are stressed automatically.** When the storyboard's `language` is
   Bulgarian (`bg`, `bg-BG`), every command that can voice (`voice`, `draft`, `build`, `piece`,
-  `assemble`, `redo`) first sends every Bulgarian line of the board to bg-stress and voices the
+  `assemble`, `redo`) first stresses every Bulgarian line of the board and voices the
   marked text: the lexicon, then precomposed ѝ/ѐ split into the letter + U+0300, acute →
-  grave, then the server's grave marks (U+0300; the voice ignores the acute). The answers are
-  cached in `tts/stress/`, so a repeat run costs no request and needs no server. The take's
+  grave, then the grave marks of a bg-stress server or of the bgm-stress
+  plugin (U+0300; the voice ignores the acute). The answers are
+  cached in `tts/stress/`, so a repeat run asks nothing again. The take's
   cache key is taken after the marks: a line whose sent text gains marks gets a new key and is
   voiced once more; Latin-only lines, lines without a word of two
   vowels and lines you marked fully keep their take. Captions and `.srt` never show
   the added marks. An unstressed Bulgarian line is never voiced: the TTS step refuses it with
-  exit 2. On a cache miss the stress needs `BG_STRESS_URL` (plus `BG_STRESS_API_KEY` unless the
-  server is local: 127.0.0.1, localhost, ::1), the bgm-stress plugin (the local bgmstress model, needs
+  exit 2. On a cache miss the stress needs a server in `BG_STRESS_URL`, the bgm-stress plugin (the local bgmstress model, needs
   `uv`) or the bg-stress plugin (a private server's client) installed; without them
   the command stops with exit 2 before any TTS request and prints the
   fix. `status` and `film_lint.py` only read the cache: a line not stressed yet shows
@@ -206,20 +206,19 @@ local page with WebAudio beeps and `window.__state()` to record).
   `assemble` stops with `stand-in <id>: no length (no secs, no take, no earlier piece)`;
   stressing alone gives no length: voice it (`build.py voice`, or `piece --seg <id>`) or give
   it `secs`.
-- On a server answer, `build.py` prints the words bg-stress is unsure of as
-  `stress check: <label>: <word> (<source>, conf <conf>)`, and every „дали“ it marked as the
-  particle as `stress check: <label>: дали marked да̀ли; if it is the verb, mark далѝ in the
+- On a new answer, `build.py` prints the words the stress source is unsure of as
+  `stress check: <label>: <word> (<source>, conf <conf>)`, and every „дали“ it marked „да̀ли“ as `stress check: <label>: дали marked да̀ли; if it is the verb, mark далѝ in the
   spoken text`. The words are kept in the cache; a cache hit prints none, only the run summary
   `stress: <n> line(s) from cache, <m> from bg-stress (or bgm-stress), <c> word(s) to check (film_lint lists
   them)`, so read them on a rerun with `film_lint.py`. Listen to those lines. See
   [languages.md](../../shared/reference/languages.md#automatic-stress).
 - **A wrong stress is fixed in the sentence's `tts`**, never in its `text`: write
   `{"text": "...", "tts": "... далѝ ..."}` or use `redo --fix` (below). A mark in `text` shows in
-  the captions, and `film_lint.py` warns about it. Your own marks reach bg-stress as given and
-  are kept. Never retype or paste marked text from a terminal: a paste turned the combining
+  the captions, and `film_lint.py` warns about it. Your own marks are kept
+  ([one exception](../../shared/reference/languages.md#automatic-stress)). Never retype or paste marked text from a terminal: a paste turned the combining
   mark into a precomposed letter, and one take was lost
   ([languages.md](../../shared/reference/languages.md#stress-marks)).
-- **Opt-out, for a draft while the server is down:** `--no-stress` on `build.py` and
+- **Opt-out, for a draft with no stress source at hand:** `--no-stress` on `build.py` and
   `film_lint.py`, or `"stress": false` at the top of the storyboard. Every run then warns
   `WARNING: stress marks are OFF …`: homographs will be misread, and pieces made with stress on
   become stale. The keys are then those of the unmarked text, so a film voiced
@@ -262,7 +261,7 @@ When the part matches several sentences, `redo` exits 2 and lists each as
 `--all` (each distinct voice/style of that line is regenerated). It ends with
 `now: build.py build <sb> (only n line(s) are new; …)`; run that. Stress
 marks and homographs: [languages.md](../../shared/reference/languages.md#homographs). For a
-`stress check:` word that bg-stress got wrong, `--fix` the spoken text with your own mark
+`stress check:` word that came back wrong, `--fix` the spoken text with your own mark
 („дали“ marked „да̀ли“ where the verb „далѝ“ is meant).
 
 ## Sound

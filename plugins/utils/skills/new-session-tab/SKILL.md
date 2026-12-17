@@ -39,8 +39,9 @@ prompt file. For a background session to reach from a phone, use `bg-claude-rc` 
    (`NON-ASCII`, `NO-SUPACODE`, `NO-CMUX`, `NOT-IN-A-SUPACODE-WORKTREE`, `MARKER`, `BAD-PATH`),
    run the script again with `--terminal=none`: it writes the copy and prints `TAB-NONE` with
    it. The other pre-tab failures (the other `BAD-*` codes, `NO-CLAUDE-PATH`, `HANDSHAKE-FILE`, `NO-SELF-REVIEW`) need their cause fixed
-   first; `HANDSHAKE-FILE` means a file of the copy's name that the script did not write, so pick
-   another `--name` or move that file. After any other `FAILED`
+   first; `HANDSHAKE-FILE` means a file of the copy's name that the script did not write (pick
+  another `--name` or move that file), or a copy that could not be read or written (the message names
+  the error). After any other `FAILED`
    (`TAB-ELSEWHERE`, `TAB-DEAD`, `TAB-NEW-FAILED`, `SUPACODE-ERROR`, `CMUX-ERROR`) a tab may
    exist and its session may already run: have the user check
    that tab and close it (and stop any session in it) before a second start, never two

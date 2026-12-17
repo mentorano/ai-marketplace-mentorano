@@ -15,7 +15,8 @@ wrote a spec, a plan or a handover (a `.md` under `docs/plans/`, `docs/specs/`, 
 a `*-design.md` under `docs/`, `handover-*.md`, `handoff-*.md`; not `TODO*.md` and not
 `docs/plans/done/`) with no self-review result line after the last such write, or made a commit
 with no result line anywhere in the turn (the pass comes before the commit) and no earlier turn
-that ended its work with one (reviewed, then "commit it" in the next turn). Then the turn is
+that ended its work with one (reviewed, then "commit it" in the next turn). For a subagent a write of
+any file counts, not only of those documents. Then the turn is
 not ended once, with the reason. A failed tool call counts for nothing. `stop_hook_active` (the
 model already went on once for this stop) lets it end, so it never loops. A turn starts at the
 owner's last prompt (`promptSource` typed, queued or sdk, or `origin.kind` human; records without

@@ -357,7 +357,7 @@ def check_top(c, top):
     c.file(top, "lexicon", "top", always=True)
     if "lexicon" in top:
         check_lexicon(c, top["lexicon"])
-    if "stress" in top and not isinstance(top["stress"], bool):  # false = no bg-stress marks, loudly
+    if "stress" in top and not isinstance(top["stress"], bool):  # false = no stress marks, loudly
         c.err("top.stress", "expected true or false")
 
 
@@ -796,7 +796,7 @@ def normalize(data, sb_path):
     top["lexicon"] = str(resolve(base, top["lexicon"])) if top.get("lexicon") else None
     top.setdefault("model", tts.MODEL)
     top.setdefault("voice", VOICE)
-    top.setdefault("stress", True)  # build.py stresses Bulgarian lines with bg-stress unless false
+    top.setdefault("stress", True)  # build.py stresses Bulgarian lines unless false
     if "style" not in top:
         top["style"] = STYLE_PITCH.format(language=language)
     for k, v in TOP_DEFAULTS.items():

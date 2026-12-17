@@ -47,7 +47,7 @@ What it checks (R1: DL1 passes, DL2 is agent work, DL4 never):
     remote -v; the merge flow (R1): git merge --no-ff [--no-edit] <branch>, git merge
     --ff-only origin/<branch> (the live guard allows only origin/<default>), git merge
     --abort, git commit --no-edit, and, for the branch of the owner's typed
-    `/captain merge <branch>` or kickoff grant (PR1: `merge=<branch>`, or a merge into
+    `/captain merge <branch>` or kickoff grant (R10: `merge=<branch>`, or a merge into
     master/main asked in the owner's words) in the same repository (until `/captain off`,
     a new start, a new grant, the model's `captain end` call, a refusal in the owner's
     words, or 12 hours), git switch <branch> and git push
@@ -1397,7 +1397,7 @@ START_WORD = re.compile(r"^((\d+h)?(\d+m)?|\d+|away|strict|точно|experiment
                         r"|cowboy|каубой|каубойски|tests=(merge|night))$", re.I)
 MERGE_START = re.compile(r"^merge=([A-Za-z0-9][A-Za-z0-9._/-]*)$", re.I)
 
-# The owner's kickoff grants the merge into the default branch (PR1, 2026-12-16). A clause of
+# The owner's kickoff grants the merge into the default branch (R10, 2026-12-16). A clause of
 # the prompt (split at . ! ? ; and line ends; quoted text dropped) asks for it when a merge word
 # has, within its next six words, master or main right after `в`/`into` (or the like; one word
 # may stand between). A clause with a negation refuses it instead; a question does neither.
@@ -1590,7 +1590,7 @@ def next_grant(grant: tuple | None, args: str, repo: str | None, timestamp,
 def kickoff_step(grant: tuple | None, args: str | None, text: str, repo: str | None,
                  timestamp) -> tuple[tuple | None, tuple | None]:
     """(grant, pending) after a prompt the owner typed, the same steps hooks/guard.py takes
-    live (PR1): a `/captain <args>` updates it (next_grant), a refusal in words then ends it,
+    live (R10): a `/captain <args>` updates it (next_grant), a refusal in words then ends it,
     and the kickoff words of a `/captain` prompt may open one; a plain prompt that names the
     captain and asks for the merge leaves a pending grant for the model's next captain Skill
     call."""
@@ -1688,7 +1688,7 @@ def audit(lines, repo: Path | None, skill_root: Path):
     stats = {"json": 0, "malformed": 0, "records": 0, "calls": 0}
     rows = []
     grant = None  # (branch, repo, since) of the owner's last `/captain merge <branch>`
-    pending = None  # (branch, repo, since) of a plain kickoff that asked for the merge (PR1)
+    pending = None  # (branch, repo, since) of a plain kickoff that asked for the merge (R10)
     resumed = typed_grant = False  # an R21 successor may hold a carried grant
     for raw in lines:
         if not raw.strip():
@@ -1713,7 +1713,7 @@ def audit(lines, repo: Path | None, skill_root: Path):
             resumed = resumed and not (text is not None and merge_refusal(
                 text if args is None else args))
             typed_grant = typed_grant or (args is not None and first_word(args) == "merge")
-            if text is not None:  # a tool result keeps the pending kickoff (PR1)
+            if text is not None:  # a tool result keeps the pending kickoff (R10)
                 grant, pending = kickoff_step(grant, args, text, record_repo(entry, repo),
                                               entry.get("timestamp"))
                 typed_grant = typed_grant or (args is not None and grant is not None)

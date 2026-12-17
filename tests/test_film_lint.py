@@ -175,7 +175,7 @@ class FilmLint(LintCase):
         self.takes(sb)
         code, out, _err = self.lines(sb)
         self.assertEqual(code, 0)
-        self.assertIn("warning stress: a say[0]: stress marks are off: sent without bg-stress", out)
+        self.assertIn("warning stress: a say[0]: automatic stress marks are off", out)
         self.assertIn("warning stress marks: a say[0]: 1 precomposed grave letter(s) (ѝ×1) sent as base letter + "
                       "U+0300: replaced by the build before the key", out)
         self.assertTrue(any(x.startswith("warning stress marks: a say[1].tts: ") for x in out), out)
@@ -470,7 +470,7 @@ class FilmLintStress(LintCase):
         code, out, _err = self.lines(sb)
         self.assertEqual(code, 1)
         for k in (0, 1):
-            self.assertIn(f"error stress: a say[{k}]: not stressed yet; build.py piece or voice calls bg-stress", out)
+            self.assertIn(f"error stress: a say[{k}]: not stressed yet; build.py piece or voice stresses it", out)
         self.assertEqual(self.stress_files(sb), [])
 
     def test_a_cached_line_is_not_pending_and_lists_its_check_words(self):
@@ -480,8 +480,8 @@ class FilmLintStress(LintCase):
             {"word": "да̀ли", "source": "dictionary", "conf": 1.0, "why": "dali"}])
         before = self.stress_files(sb)
         _code, out, _err = self.lines(sb)
-        self.assertNotIn("error stress: a say[0]: not stressed yet; build.py piece or voice calls bg-stress", out)
-        self.assertIn("error stress: a say[1]: not stressed yet; build.py piece or voice calls bg-stress", out)
+        self.assertNotIn("error stress: a say[0]: not stressed yet; build.py piece or voice stresses it", out)
+        self.assertIn("error stress: a say[1]: not stressed yet; build.py piece or voice stresses it", out)
         self.assertIn("warning stress check: a say[0]: па̀ра (homograph, conf 0.55)", out)
         self.assertIn("warning stress check: a say[0]: дали marked да̀ли; if it is the verb, mark далѝ in the spoken "
                       "text", out)
@@ -510,7 +510,7 @@ class FilmLintStress(LintCase):
                    [{"word": "па̀ра", "source": "homograph", "conf": 0.5, "why": "conf"}])
         code, out, _err = self.lines(sb)
         self.assertEqual(code, 1)
-        self.assertIn("error stress: a say[1]: not stressed yet; build.py piece or voice calls bg-stress", out)
+        self.assertIn("error stress: a say[1]: not stressed yet; build.py piece or voice stresses it", out)
         self.assertFalse(any(x.startswith("error stress: a say[0]") for x in out), out)
         self.assertIn("warning stress check: a say[0]: па̀ра (homograph, conf 0.5)", out)
 
@@ -519,14 +519,14 @@ class FilmLintStress(LintCase):
         self.takes(sb)
         code, out, _err = self.lines(sb)
         self.assertEqual(code, 0, out)
-        self.assertIn("warning stress: a say[0]: stress marks are off: sent without bg-stress", out)
+        self.assertIn("warning stress: a say[0]: automatic stress marks are off", out)
         self.assertFalse(any(x.startswith("warning stress: a say[1]") for x in out), out)  # no Cyrillic: not sent
         self.assertFalse(any(x.startswith("error stress") for x in out), out)
 
     def test_no_stress_flag_warns_instead_of_pending(self):
         sb = self.board([slide("a", "Тя каза.")], language="bg-BG")
         _code, out, _err = self.lines(sb, "--no-stress")
-        self.assertIn("warning stress: a say[0]: stress marks are off: sent without bg-stress", out)
+        self.assertIn("warning stress: a say[0]: automatic stress marks are off", out)
         self.assertFalse(any(x.startswith("error stress") for x in out), out)
 
     def test_a_mark_in_the_shown_text_is_a_warning(self):

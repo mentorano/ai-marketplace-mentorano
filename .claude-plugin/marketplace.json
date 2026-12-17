@@ -12,8 +12,8 @@
     {
       "name": "3amigos",
       "source": "./plugins/3amigos",
-      "description": "A one-round panel of three independent experts from a pool of four (Codex, Gemini, a Claude Opus agent and a Claude Fable agent; the default panel is Codex, Gemini and Fable) that answer the same brainstorm or triage task as JSON, merged by one non-voting Opus synthesizer by majority and agreement. A voter that fails or misses its deadline is replaced by a Fable stand-in with its own framing.",
-      "version": "0.9.0",
+      "description": "A one-round panel of three independent experts from a pool of four (Codex, Gemini, a Claude Opus agent and a Claude Fable agent; the default panel is Codex, Gemini and Fable) that answer the same brainstorm or triage task as JSON, merged by one non-voting Opus synthesizer by majority and agreement. A voter that fails or misses its deadline is replaced by a Fable stand-in with its own framing. 3amigos-setup chooses the panel, the Gemini fallback, the Codex and Gemini models and the effort of each voter, per user and per project, and tests the choice.",
+      "version": "0.9.1",
       "license": "MIT",
       "author": {
         "name": "Joanna Seymenarova",
@@ -33,7 +33,7 @@
       "name": "branch-board",
       "source": "./plugins/branch-board",
       "description": "Build a live status page for a repository's recent branches — what exists, who moved it, how far it got, what it touches, and what its own plan documents say the goal is. Every number is derived from git and gh, never remembered.",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "license": "MIT",
       "author": {
         "name": "Joanna Seymenarova",
@@ -51,8 +51,8 @@
     {
       "name": "bgm-stress",
       "source": "./plugins/bgm-stress",
-      "description": "Stress marks for Bulgarian text from the public bgmstress model (monydochev/bgmstress on Hugging Face, MIT): one neural network that reads the whole sentence, runs on a CPU and works offline after the first download. A standard-library script runs it through uv with a pinned wheel and model revision, keeps the author's mark on a word marked once, writes numbers as words and lists the words the model was unsure of. narrated-video uses it when no bg-stress server is set up.",
-      "version": "0.1.0",
+      "description": "Stress marks for Bulgarian text from the public bgmstress model (monydochev/bgmstress on Hugging Face, MIT): one neural network that reads the whole sentence, runs on a CPU and works offline after the first download. A standard-library script runs it through uv with a pinned wheel and model revision, keeps the author's mark on a word marked once, writes numbers as words and lists the words the model was unsure of. narrated-video uses it for Bulgarian narration.",
+      "version": "0.1.1",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",
@@ -70,7 +70,7 @@
       "name": "captain",
       "source": "./plugins/captain",
       "description": "A coordinator for coding runs, with a time box only when the owner names one, shared as a team plugin — one main session that coordinates background subagents in git worktrees and does the light work (reads, git inspection, notes) itself, with Codex reviews first (Opus when Codex is not installed), a 15-minute health check, and destructive or outward actions queued for the user at the end of the run. Run /captain:captain-setup once first to choose notifications and quiet hours. Code and functionality only; not for production, devops or external writes beyond listed dev targets and the merge and deploys the owner's kickoff asks for.",
-      "version": "0.37.1",
+      "version": "0.37.2",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",
@@ -111,7 +111,7 @@
       "name": "clean-code",
       "source": "./plugins/clean-code",
       "description": "Clean Code and Clean Architecture rules, source measurement, and logging for Python and TypeScript; the measurement also covers JavaScript, inline HTML scripts, Kotlin, Swift, Java and bash. Language skills for Python, TypeScript, Kotlin and Swift. Includes architecture-fundamentals for system decisions and reviews: business drivers, data ownership, runtime coupling, contextual style trade-offs, risks, ADRs and fitness functions, test-optimize for faster, leaner test suites with proof that no check is lost, and e2e-use-cases for use cases in docs/testing with e2e on the test environment and on production, cleaned up after.",
-      "version": "0.11.0",
+      "version": "0.11.1",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",
@@ -152,8 +152,8 @@
     {
       "name": "narrated-video",
       "source": "./plugins/narrated-video",
-      "description": "Narrated videos of web apps and games with a synthetic voice-over, in three skills. tutorial-video: step-by-step tutorials, demos and walkthroughs; Playwright records the app while it waits for each line, ffmpeg assembles chapters, title cards, subtitles and an optional teaser. pitch-video: concept, pitch, presentation, trailer and explainer videos; the voice is drafted and timed first, then slides, recordings of the app with its own sound, motion scenes and stills are fitted to it, with one or two narrators, the app's sound ducked under the voice, a music bed, burned-in captions and a size budget. Gemini TTS speaks (Gemini API key or Vertex AI). video-review: a local web page to watch a video and leave comments at a time, a range, a drawn frame or an element of a pitch or tutorial video, stored in one JSON file for an agent, which rebuilds the video as a new version when the owner asks. Carries the lessons for stable TTS pitch and tempo, pronunciation, cut-off lines, rate limits, ducking and audio sync.",
-      "version": "0.10.0",
+      "description": "Narrated videos of web apps and games with a synthetic voice-over, in three skills. tutorial-video: step-by-step tutorials, demos and walkthroughs; Playwright records the app while it waits for each line, ffmpeg assembles chapters, title cards, subtitles and an optional teaser. pitch-video: concept, pitch, presentation, trailer and explainer videos; the voice is drafted and timed first, then slides, recordings of the app with its own sound, motion scenes and stills are fitted to it, with one or two narrators, the app's sound ducked under the voice, a music bed, burned-in captions and a size budget. Gemini TTS speaks (Gemini API key or Vertex AI). Bulgarian lines get stress marks first, from the bgm-stress plugin's local model or a bg-stress server. video-review: a local web page to watch a video and leave comments at a time, a range, a drawn frame or an element of a pitch or tutorial video, stored in one JSON file for an agent, which rebuilds the video as a new version when the owner asks. Carries the lessons for stable TTS pitch and tempo, pronunciation, cut-off lines, rate limits, ducking and audio sync.",
+      "version": "0.10.1",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",
@@ -179,8 +179,8 @@
     {
       "name": "utils",
       "source": "./plugins/utils",
-      "description": "Small helpers for working with Claude Code — start a new background Claude Code session with Remote Control in the same repository and get its link, to continue from a phone or the web. Also a one-by-one pass over review findings that closes every decision before the final report. Also shares a claude.ai artifact with named people through the user's own Chrome, private, at Commenter by default. Also a self-review of an output just written (code, spec, plan, handoff), in the same context, before anyone acts on it. Also a local review page where the owner comments on two or more visible items section by section, also from a phone, and the comments come back as next steps. Also the spec-first workflow skills adapted from superpowers (MIT): brainstorming a design spec that goes straight to the implementation, systematic debugging, test-driven development and writing skills.",
-      "version": "0.13.0",
+      "description": "Small helpers for working with Claude Code — start a new background Claude Code session with Remote Control in the same repository and get its link, to continue from a phone or the web. Also a handover prompt, self-reviewed, that starts a new session in a new Supacode or cmux tab. Also a one-by-one pass over review findings that closes every decision before the final report. Also shares a claude.ai artifact with named people through the user's own Chrome, private, at Commenter by default. Also a self-review of an output just written (code, spec, plan, handoff), in the same context, before anyone acts on it. Also a local review page where the owner comments on two or more visible items section by section, also from a phone, and the comments come back as next steps. Also the spec-first workflow skills adapted from superpowers (MIT): brainstorming a design spec that goes straight to the implementation, systematic debugging, test-driven development and writing skills.",
+      "version": "0.13.1",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",

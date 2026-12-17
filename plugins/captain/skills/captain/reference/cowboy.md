@@ -101,10 +101,11 @@ branch:
    skipped `Group` run and the full build, and reports the SHA and the file path. Main then
    makes the skill call `cowboy green <sha>`, with the run checkout's HEAD at `<sha>`.
 4. Only then does the merge flow go on (`reference/queue.md`): the feature branch into the base
-   branch; `main` still needs `/captain merge` (R10).
+   branch; `main` needs the kickoff grant or `/captain merge` (R10).
 
 The night-shift session runs the same pass branch by branch from the TODO entries, merges a
-green branch into its base branch and queues a `main` merge for `/captain merge`. No review of
+green branch into its base branch, and into `main` only with a live kickoff grant; without one it
+queues that merge for the owner's `/captain merge main`. No review of
 the whole branch diff before the merge, unless the owner asks for one (one Codex review, R7).
 
 ## The guard gate (KB8)

@@ -24,7 +24,7 @@ progress; `switch` and `push` only for the branch the owner named in a typed
 `/captain merge <branch>`. The grant is bound to the repository (git common dir), the branch
 and the run, and ends at `/captain off`, a new `/captain` start or a new `/captain merge`
 (audit-main.py `ends_grant` is the one place for these signals). The grant comes only from
-the owner's typed prompt (UserPromptSubmit): `/captain merge <branch>`, or the kickoff (PR1,
+the owner's typed prompt (UserPromptSubmit): `/captain merge <branch>`, or the kickoff (R10,
 audit-main.py `kickoff_grant`, `plain_kickoff`): the start word `merge=<branch>`, or a merge
 into master/main asked in the words of a `/captain` prompt, or of a plain prompt that names the
 captain; the last is pending until the model's next captain Skill call, within 10 minutes. A
@@ -89,7 +89,7 @@ REASON = ("This is agent work (R1, DL2): delegate it to a captain:runner or the 
 MERGE_REASON = ("Captain merge flow (R1, R10): {detail}. The allowed forms are in "
                 "reference/tools.md, one per Bash call. Merge or push into main, master or the "
                 "default branch only after the owner types `/captain merge <branch>` (or the owner's "
-                "typed kickoff asked for it, PR1, and this guard said so); ask the "
+                "typed kickoff asked for it, R10, and this guard said so); ask the "
                 "owner once, with that exact text. The grant holds for this run, in this "
                 "repository and for that branch only, and ends at {ends}. Never rewrite the "
                 "command around this.")
@@ -101,7 +101,7 @@ FORM_REASON = ("Captain merge flow (R1, R10): {detail}. This is the command form
                "(captain/* or the run's base). Fix the form and retry once. Never rewrite the "
                "command around this.")
 MERGE_ARGS = re.compile(r"^\s*merge\s+(\S+)\s*$")
-MERGE_HINT = re.compile(r"merge|м[ъе]рд?ж", re.I)  # a prompt that may grant or refuse (PR1)
+MERGE_HINT = re.compile(r"merge|м[ъе]рд?ж", re.I)  # a prompt that may grant or refuse (R10)
 BASE_ARGS = re.compile(r"^\s*base\s+(\S+)\s*$")
 BASE_START = re.compile(r"(?:^|\s)base=(\S+)(?=\s|$)")
 BRANCH_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
@@ -151,7 +151,7 @@ def kickoff_file(session: str) -> Path:
 
 
 def kickoff_prompt(session: str, prompt: str, cwd: str, audit) -> str | None:
-    """PR1: the owner's typed words grant the merge into master or main. A refusal in words ends
+    """R10: the owner's typed words grant the merge into master or main. A refusal in words ends
     a live grant. A `/captain` prompt grants at once (the start word `merge=<branch>` or a merge
     request in its free text); a plain prompt that names the captain leaves a pending grant
     for the model's next captain Skill call. Every prompt replaces the pending one. Returns a
@@ -172,7 +172,7 @@ def kickoff_prompt(session: str, prompt: str, cwd: str, audit) -> str | None:
 
 
 def write_pending_kickoff(session: str, branch: str, cwd: str) -> None:
-    """Records a plain kickoff's grant for the model's next captain Skill call (PR1)."""
+    """Records a plain kickoff's grant for the model's next captain Skill call (R10)."""
     identity = repo_identity(cwd) if cwd and os.path.isabs(cwd) else None
     if identity is None:
         return
@@ -182,7 +182,7 @@ def write_pending_kickoff(session: str, branch: str, cwd: str) -> None:
 
 
 def promote_kickoff(session: str, args: str, cwd: str, audit) -> str | None:
-    """The model's captain Skill call after a plain kickoff (PR1): the pending grant of the
+    """The model's captain Skill call after a plain kickoff (R10): the pending grant of the
     same repository, at most KICKOFF_PENDING_SECONDS old, becomes the run's grant, once."""
     path = kickoff_file(session)
     try:
@@ -203,7 +203,7 @@ def promote_kickoff(session: str, args: str, cwd: str, audit) -> str | None:
 
 
 def kickoff_note(branch: str) -> str:
-    return (f"captain guard: merge into `{branch}` granted from the owner's kickoff words (PR1, "
+    return (f"captain guard: merge into `{branch}` granted from the owner's kickoff words (R10, "
             f"R10): run the merge flow step 5 after the R5 gate and green tests, without asking. "
             f"Write it to run.md and name it in the first status line; the owner's refusal in "
             f"words ends it.")
@@ -1422,7 +1422,7 @@ def handle(event: dict) -> None:
                 post_note(cowboy_call(session, args, cwd))
                 return
             # a model call never grants by itself; a start it makes ends the grant with a new
-            # run ID, and then takes over the pending grant of the owner's plain kickoff (PR1)
+            # run ID, and then takes over the pending grant of the owner's plain kickoff (R10)
             audit = load_audit()
             if audit.ends_grant(args, typed=False):
                 end_grant(session)

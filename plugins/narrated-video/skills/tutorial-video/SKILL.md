@@ -112,11 +112,10 @@ A worked example is in `${CLAUDE_PLUGIN_ROOT}/skills/tutorial-video/examples/`:
    `audio/short.lst` before the block above (`texts` writes it back, so delete it again after
    each `texts`), then run `tts.py` for that one line with its own `--language` tag (for example
    `en-US`) and no `--lexicon` of the film's language. A line with a non-Bulgarian `--language`
-   skips bg-stress automatically. Write it to `audio/<id>.wav`; it is then assembled like any
+   skips the stress marks automatically. Write it to `audio/<id>.wav`; it is then assembled like any
    other line.
    A Bulgarian line is stressed before its TTS request (cached in
-   `audio/.stress/`); a line not in that cache needs `BG_STRESS_URL` (plus `BG_STRESS_API_KEY`
-   unless the server is local), the bgm-stress plugin (local model, needs `uv`) or the bg-stress
+   `audio/.stress/`); a line not in that cache needs a server in `BG_STRESS_URL`, the bgm-stress plugin (local model, needs `uv`) or the bg-stress
    plugin (a private server's client) installed, else it fails with exit 2 and the fix. `--no-stress` in `TTS_ARGS` voices
    it unmarked, with a warning ([automatic stress](../../shared/reference/languages.md#automatic-stress)).
    Read every log line: backend, model, voice, style, seconds of audio and seconds per

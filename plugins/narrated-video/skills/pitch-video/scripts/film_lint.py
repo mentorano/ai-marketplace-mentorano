@@ -10,12 +10,12 @@ One line per finding: `error|warning|skip|unchecked <check>: <where>: <message>`
                    (warning; an include storyboard's ids come from the base order file)
   stress marks     Bulgarian only (its stress marks are combining characters): a precomposed ѝ/ѐ in a spoken text
                    (warning: the build replaces it before the key)
-  stress           Bulgarian only, from the local bg-stress cache (no network, nothing written): a line not stressed
-                   yet (error: build.py piece or voice calls bg-stress); a line sent without stress marks when they are
+  stress           Bulgarian only, from the local stress cache (no network, nothing written): a line not stressed
+                   yet (error: build.py piece or voice stresses it); a line sent without automatic marks when they are
                    off, by --no-stress or "stress": false (warning); a stress mark (U+0300/U+0301) in a sentence's
                    shown text, which appears in the captions (warning: put it in "tts")
-  stress check     Bulgarian only: each word the cached bg-stress answer is unsure of, a homograph or unknown word
-                   under conf 0.7, or „дали" marked да̀ли (warning)
+  stress check     Bulgarian only: each word the cached stress answer is unsure of: a homograph, unknown or
+                   model word under conf 0.7, and every „дали" the source marked (warning)
   length           a segment over its maxSecs, on the frames of its takes (error)
   takes            every take of the storyboard is in tts/ and not empty (error per missing one)
   accepted         a segment accepted in the review file whose stage keys or takes changed since (error, unless
@@ -172,9 +172,9 @@ def check_stressed(f, bd):
     for sid, k, job, text_in in voiced_lines(bd):
         if job.get("stress") == "pending" and line_pending(cached, job, text_in):
             f.add("error", "stress", f"{sid} say[{k}]",
-                  "not stressed yet; build.py piece or voice calls bg-stress")
+                  "not stressed yet; build.py piece or voice stresses it")
         elif job.get("stress") == "off" and bg_stress.has_cyrillic(text_in):
-            f.add("warning", "stress", f"{sid} say[{k}]", "stress marks are off: sent without bg-stress")
+            f.add("warning", "stress", f"{sid} say[{k}]", "automatic stress marks are off")
 
 
 def check_stress_words(f, bd):
@@ -361,7 +361,7 @@ def parse_args(argv=None):
     p.add_argument("--gemini-transport", choices=["interactions", "generate"],
                    help="as for build.py: the transport is in the take key")
     p.add_argument("--no-stress", action="store_true",
-                   help="as for build.py: the take keys of a Bulgarian board without bg-stress marks")
+                   help="as for build.py: the take keys of a Bulgarian board without stress marks")
     p.add_argument("--json", action="store_true")
     return p.parse_args(argv)
 
