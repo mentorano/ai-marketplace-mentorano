@@ -146,8 +146,11 @@ class NewSessionTabTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_tab(self, terminal: str | None = None, env: dict | None = None, directory: Path | None = None,
-                name: str = "proj-c5-r2", wait: int = 1, extra: tuple = ()) -> subprocess.CompletedProcess:
+                name: str = "proj-c5-r2", wait: int = 1, extra: tuple = (),
+                review: str | None = "self-review: 2 findings, 2 fixed, 0 rejected, 0 decisions",
+                ) -> subprocess.CompletedProcess:
         flags = [f"--terminal={terminal}"] if terminal else []
+        flags += [f"--self-review={review}"] if review is not None else []
         base = {k: v for k, v in os.environ.items() if k not in HOST_ENV}
         full = {**base, "HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin",
                 "SUPA_LOG": str(self.log), "SUPA_ROWS": " ".join(self.rows), "SUPA_TAB": self.TAB,
@@ -177,6 +180,23 @@ class NewSessionTabTest(unittest.TestCase):
         new = [c for c in self.calls() if c[:2] == ["tab", "new"]]
         self.assertEqual(len(new), 1, self.calls())
         return new[0][new[0].index("-i") + 1]
+
+    def test_a_prompt_without_the_self_review_line_opens_no_tab(self):
+        for review, code in ((None, "FAILED NO-SELF-REVIEW"), ("self-review done", "FAILED BAD-SELF-REVIEW"),
+                             ("self-review: 1 findings", "FAILED BAD-SELF-REVIEW")):
+            with self.subTest(review=review):
+                result = self.run_tab(terminal="supacode", review=review)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertTrue(self.last(result).startswith(code), result.stdout)
+                self.assertEqual([c for c in self.calls() if c[:2] == ["tab", "new"]], [])
+                self.assertFalse(self.wrapped().exists())
+        self.assertIn("utils:self-review", self.last(self.run_tab(terminal="none", review=None)))
+
+    def test_a_slash_command_prompt_needs_no_self_review(self):
+        self.prompt.write_text("/captain resume handoff=/x/h.md from=a name=b\n", encoding="utf-8")
+        result = self.run_tab(terminal="none", review=None)
+        self.assertEqual(result.returncode, 3, result.stdout)
+        self.assertIn("HANDSHAKE-NONE slash-command", result.stdout)
 
     def test_auto_outside_supacode_and_cmux_is_tab_none(self):
         result = self.run_tab(terminal="auto")
@@ -732,6 +752,9 @@ class VersionAndSkillTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), manifest["version"])
         self.assertGreaterEqual(tuple(int(p) for p in manifest["version"].split(".")), (0, 3, 0))
+        self.assertEqual(manifest["version"], "0.13.0")  # bumped when the superpowers skills moved into utils
+        market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        self.assertEqual(next(p for p in market["plugins"] if p["name"] == "utils")["version"], "0.13.0")
 
     def test_the_script_knows_nothing_about_captain(self):
         text = NEW_TAB.read_text(encoding="utf-8")

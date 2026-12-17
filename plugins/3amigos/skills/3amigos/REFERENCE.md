@@ -6,7 +6,9 @@ The Codex traps below were verified on 05.10.2026 with codex-cli 0.153.
 
 - **Inline all of the data into the prompt.** `panel.py` does this, so the voter never has
   to read files itself.
-- **The model is pinned:** Codex `gpt-6-astra` (`AMIGOS_CODEX_MODEL`). Change it deliberately, never by a CLI default drifting.
+- **The model is pinned:** Codex `codex.model` of the config (default `gpt-6.3-astra`, effort
+  `codex.effort`, default `medium`). Change it deliberately in the config or the defaults,
+  never by a CLI default drifting. The env var `AMIGOS_CODEX_MODEL` is gone since 0.8.0.
 - **Codex `-i` swallows the arguments that follow it.** `codex --search exec -i img.png "text"` treats
   the text as a second image path. Pass the prompt on stdin with `-` instead:
   `codex --search exec ... -i img.png - < prompt.md`.
@@ -30,12 +32,23 @@ The Codex traps below were verified on 05.10.2026 with codex-cli 0.153.
 
 These were verified on 2026-11-18 with agy 1.5.11.
 
-- **The models are pinned:** Gemini prefers `gemini-4-carbon`, then `gemini-4-argon`, with
-  effort `high`. They are the config defaults in `amigos_config.py`, and the config overrides them. Change them
+- **The models are pinned:** Gemini prefers `gemini-4-neon`, then `gemini-4-argon`, with
+  effort `medium` (since 0.9.0; before: `gemini-4-carbon`, then `gemini-4-argon`, effort `high`).
+  Neon is the newest Gemini 4 text model (18.11.2026); Carbon is the strongest reasoning one.
+  Argon stays the second model because it is the one model on all three paths: `agy` lists it,
+  Vertex keeps it GA until at least 13.10.2027, and the Gemini API, where Argon is deprecated
+  since 15.12.2026, routes it to Carbon [P]. Whether `agy` lists Neon is not verified. They are
+  the config defaults in `amigos_config.py`, and the config overrides them. Change them
   deliberately, together with "Choosing the panel".
-- **`agy` has no Carbon.** `agy models` lists no Carbon id. So a Gemini vote normally takes
-  the fallback (Vertex or key) with Carbon. When the fallback has no access to Carbon, the
-  voter drops to Argon, `agy` first.
+- **Effort `medium`, not `high`** (16.12.2026): in the runs of 12.–16.12 Carbon at `high` on
+  Vertex took 3–8 minutes against Codex's 17–30 s, and missed its hop share in about half of
+  the runs with 8 or more items, so the weaker second model answered after 6 lost minutes. The
+  tasks were option triage with two other voters, so `medium` was chosen for speed; answer
+  quality at `medium` is not measured yet. For a deep design critique the owner may set
+  `gemini.effort` to `high` in the config.
+- **`agy` has Argon, not Carbon.** On 18.11.2026 `agy models` listed Argon ids and no Carbon id;
+  Neon was not out yet. When `agy` does not list Neon, a Gemini vote takes the fallback (Vertex
+  or key) with Neon, and without a fallback it drops to Argon through `agy`.
 - **The chain is the retry.** One answer walks `agy` (preferred model), the fallback
   (preferred), `agy` (second model), the fallback (second), all within one `--deadline`. A hop
   gets 60 % of the time left when a later hop is still possible, otherwise all of it.
@@ -111,6 +124,16 @@ Review this table when a provider releases a new model; the model ids in the con
   config as one JSON line, with the source of each value and never a key or a token.
 - The `3amigos:3amigos-setup` skill writes both files. Without a config the panel runs with
   the defaults: the default panel, `agy` only, fallback `none`.
+- Models and efforts: `codex.model`, `codex.effort` (`low` … `xhigh`), `opus.effort` and
+  `fable.effort` (the `effort` of the Agent call: `low` … `max`), `gemini.model`,
+  `gemini.model_fallback`, `gemini.effort` (`low` … `high`). Opus and Fable have no model key:
+  the Agent `model` takes only the aliases `opus` and `fable`.
+- `setup_defaults` names the plugin version whose defaults the setup wrote
+  (`DEFAULTS_VERSION` in `amigos_config.py`, equal to the plugin version that last changed a
+  default). A user config without it, written by an older setup, gets the missing model and
+  effort keys once, at the first `panel.py` read, and then `setup_defaults`; values already
+  there stay. A config with `setup_defaults` is never filled again, so a later change of the
+  defaults leaves it alone. The project config is never filled.
 
 ## Task template: triage
 

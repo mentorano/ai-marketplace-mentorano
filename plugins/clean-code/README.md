@@ -1,7 +1,7 @@
 # clean-code
 
 Rules and measurement for clean code in Python and TypeScript, packaged as
-seven Claude Code skills and two scripts: one for the shape of functions and
+nine Claude Code skills and two scripts: one for the shape of functions and
 files, one for the import boundaries between modules. The shape script also
 measures plain JavaScript files, the inline scripts of HTML pages, Kotlin
 (Android, Gradle scripts), Swift (iOS, macOS), Java and bash scripts.
@@ -38,6 +38,8 @@ which asks for cleaner, not merely no worse.
 | `clean-code-kotlin` | `.kt` / `.kts`, Android, Compose, coroutines, Gradle Kotlin scripts, Kotest | Kotlin shape of the rules, Android layer defaults, per-layer smells |
 | `clean-code-swift` | `.swift`, SwiftUI, Swift concurrency, TCA, XCTest | Swift shape of the rules, SwiftUI and TCA layer defaults, per-layer smells |
 | `clean-code-logging` | fix, audit or standardize application logs | Python JSON/GCP, readable browser console output, short fixed messages, named trailing values, stability ordering, privacy and runtime checks |
+| `test-optimize` | faster or leaner tests without weaker testing: shared setups, parallel runs, shorter waits | use cases as the invariant, baseline and profile, merge and table rules, seven proof gates (use case IDs, executed tests, coverage, check-by-check review, mutations, a 10-run stress of the whole set, dropped-test table) |
+| `e2e-use-cases` | use cases in `docs/testing`, e2e for each, runs on the test environment and production | use case file shape and tags, the e2e to use case map, the address as an argument, the run's own data, a register of what the run creates, cleanup on every exit and a row-by-row check, production only for the use cases tagged for it, the pass by hand after green e2e |
 
 The project's own `CLAUDE.md` outranks every rule in the skills. The
 language skills carry only what a linter cannot check; a rule that ruff,
@@ -492,7 +494,7 @@ where each rule comes from.
 | Errors are types | Clean Code ch. 7 "Use Exceptions Rather Than Return Codes", "Don't Return Null" |
 | Comments explain why; what only for code you cannot rename; no IDs, names or dates | Clean Code ch. 4 "Good Comments", "Bad Comments", "Journal Comments", "Attributions and Bylines"; blog "Necessary Comments" (2017) |
 | Dead code is deleted | Clean Code ch. 4 "Commented-Out Code"; ch. 17 C5, F4, G9 |
-| Tests are code, one behaviour | Clean Code ch. 9 "Single Concept per Test"; sentence names: Dan North, "Introducing BDD"; no logic in tests: Meszaros, "Conditional Test Logic"; real dependencies: blog "When to Mock" (2014) |
+| Tests are code, one behaviour | Clean Code ch. 9 "Single Concept per Test"; sentence names: Dan North, "Introducing BDD"; no logic in tests: Meszaros, "Conditional Test Logic"; real dependencies: blog "When to Mock" (2014); one setup for the checks that share it: Meszaros, "Shared Fixture"; a long test of several checks is his "Eager Test" smell, accepted only on an expensive setup that no fixture can share |
 | Reading the numbers | Clean Code ch. 3 "Argument Objects", "Switch Statements", "Blocks and Indenting"; ch. 17 G23; guard clauses: Fowler, "Replace Nested Conditional with Guard Clauses" |
 | Architecture phases | `swarm-forge` `swarmforge/roles/architect.prompt` (six-pack, four-pack); Clean Architecture ch. 22, 23 |
 | Vocabulary, dependency rule, boundaries | Clean Architecture ch. 17, 19, 22; DIP ch. 11 (stable concretions tolerated); ch. 20 for the framework-free request model; Clean Code ch. 8 for the map that may not cross |

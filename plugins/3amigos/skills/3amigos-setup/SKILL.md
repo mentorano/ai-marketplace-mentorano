@@ -1,10 +1,10 @@
 ---
 name: 3amigos-setup
-description: Use when the 3amigos panel report says there is no config, or the user asks to set up or change the 3amigos panel or its Gemini voter, e.g. "/3amigos:3amigos-setup", "set up 3amigos", "change the 3amigos panel", "configure the Gemini fallback". Detects agy, a working gcloud login and a Gemini key variable, looks for what the project already uses for Gemini, asks for the default panel and the Gemini fallback (vertex, key or none), and writes the per-user ~/.claude/3amigos/config.json and the per-project .claude/3amigos.local.json, then tests each chosen scope with one tiny panel run, in which Codex may try twice and Gemini may make up to two paid fallback requests, and shows which models answer. Never writes a secret.
-argument-hint: ""
+description: Use when the 3amigos panel report says there is no config, or the user asks to set up or change the 3amigos panel or its Gemini voter, e.g. "/3amigos:3amigos-setup", "set up 3amigos", "change the 3amigos panel", "configure the Gemini fallback", "change the 3amigos efforts" (only the models and efforts: a short path with no detect and no test). Detects agy, a working gcloud login and a Gemini key variable, looks for what the project already uses for Gemini, asks for the default panel, the Gemini fallback (vertex, key or none) and the model and effort of each voter, and writes the per-user ~/.claude/3amigos/config.json and the per-project .claude/3amigos.local.json, then tests each chosen scope with one tiny panel run, in which Codex may try twice and Gemini may make up to two paid fallback requests, and shows which models answer. Never writes a secret.
+argument-hint: "[models codex=<model>:<effort> opus=<effort> fable=<effort> gemini=<model>,<fallback model>:<effort>]"
 ---
 
-# 3amigos-setup - the panel and the Gemini fallback, per user and per project
+# 3amigos-setup - the panel, the Gemini fallback and the models, per user and per project
 
 **Language:** write every user-facing line in the user's language. Commands, paths and errors
 are verbatim.
@@ -24,6 +24,14 @@ it runs. In that run Codex can retry once, and Gemini can walk its backend chain
 vote can make up to two paid fallback requests. The setup never writes, prints or logs a
 secret: no API key value, no token. It never commits or pushes.
 
+**Models only.** When the owner asks only to change the models or efforts (the argument
+`models …`, or words such as "change the models / efforts of the amigos"), skip sections 1, 2 and 6
+and questions 1–5. Run `panel.py --show-config` (section 5) to show the current values
+with their sources, then ask question 7 (with the values from the argument as the recommended
+option, when given), question 6 and, when it applies, question 8, then Write (only the model
+keys) and Verify. Report the
+model lines of section 7 only.
+
 A panel never waits for this setup. Without a config the panel runs with the defaults: panel
 `codex, gemini, fable`, `agy` only, fallback `none`. Its report then names this skill. A captain
 run in away mode has no owner to answer the questions, so it never runs this setup.
@@ -35,10 +43,10 @@ Read only. Run each check exactly in these forms. Do not guess a result.
 - **agy.** `~/.local/bin/agy --help >/dev/null 2>&1`; if that fails, `command -v agy`, then
   `agy --help >/dev/null 2>&1`. It counts only when `--help` exits 0. Then run `<agy> models`
   with the Bash tool timeout set to 15 s (macOS has no `timeout` binary). Note whether it lists
-  an id that starts with `gemini-4-carbon` and one that starts with `gemini-4-argon`. These are
+  an id that starts with `gemini-4-neon` and one that starts with `gemini-4-argon`. These are
   the default `gemini.model` and `gemini.model_fallback`. When
   `python3 <panel skill dir>/scripts/panel.py --show-config` shows other values, check and name
-  those two models instead of Carbon and Argon everywhere in this skill.
+  those two models instead of Neon and Argon everywhere in this skill.
 - **Vertex.** `command -v gcloud`, then a real token call with its output discarded:
   `gcloud auth application-default print-access-token >/dev/null 2>&1`. It passes only on
   exit 0. The ADC file alone proves nothing: an expired login keeps the file. When it passes,
@@ -181,8 +189,8 @@ For `agy`, say that the owner installs and logs in to the Antigravity CLI by its
    - "No fallback" → `none`.
    The dialog can hide the detect lines shown before it, so each option's description repeats
    its own detect result in a few words. When `agy` passed detect and `agy models` lists a
-   `gemini-4-argon` id but no `gemini-4-carbon` id, ask instead: "agy has no Carbon, so
-   Carbon comes only through the fallback. What should Gemini fall back to?" The `none` option
+   `gemini-4-argon` id but no `gemini-4-neon` id, ask instead: "agy has no Neon, so
+   Neon comes only through the fallback. What should Gemini fall back to?" The `none` option
    then says that Gemini will answer only with Argon through `agy`.
    The recommendation is the project's signal (section 2) when its detect passed; else
    `vertex` when it passed; else `key` when it passed; else `none`.
@@ -227,7 +235,19 @@ For `agy`, say that the owner installs and logs in to the Antigravity CLI by its
    - "In both".
    A project value wins over a user value, key by key. When the project config already holds a
    `key_dotenv` path, offer only "In the project config" and "In both", so a "No" clears it there.
-7. Only when the project config is written and
+7. "Models and efforts of the voters?" Show the current values from the `--show-config` line
+   first, one line per voter: Codex `<codex.model>` `<codex.effort>`; Opus `<opus.effort>`;
+   Fable `<fable.effort>`; Gemini `<gemini.model>`, then `<gemini.model_fallback>`,
+   `<gemini.effort>`, each with its source.
+   - "Keep them" (recommended) — nothing is written for these keys.
+   - The dialog's own "Other" takes new values, any subset:
+     `codex=<model>:<effort> opus=<effort> fable=<effort> gemini=<model>,<fallback model>:<effort>`.
+     Efforts: Codex `low`, `medium`, `high`, `xhigh`; Opus and Fable `low`, `medium`, `high`,
+     `xhigh`, `max`; Gemini `low`, `medium`, `high`. Opus and Fable take no model: the Agent
+     call knows only the aliases `opus` and `fable`. Reject anything else and ask again.
+   Use only model ids the owner typed, or ids checked in this run (`agy models`, or the Codex
+   ids in `~/.codex/models_cache.json`); never a guessed id.
+8. Only when the project config is written and
    `git -C <main checkout> check-ignore -q .claude/3amigos.local.json` exits non-zero:
    "Should I add `.claude/3amigos.local.json` to `.gitignore`?"
    - "Yes" (recommended) — the file can hold a cloud project id.
@@ -241,17 +261,21 @@ The JSON shape, with every key the panel reads:
 {
   "version": 1,
   "panel": ["codex", "gemini", "fable"],
+  "codex": {"model": "gpt-6.3-astra", "effort": "medium"},
+  "opus": {"effort": "high"},
+  "fable": {"effort": "medium"},
   "gemini": {
     "agy": true,
-    "model": "gemini-4-carbon",
+    "model": "gemini-4-neon",
     "model_fallback": "gemini-4-argon",
-    "effort": "high",
+    "effort": "medium",
     "fallback": "vertex",
     "vertex": {"project": "<gcp project id>", "location": "global"},
     "key_env": "GEMINI_API_KEY",
     "key_dotenv": null
   },
-  "updated": "YYYY-MM-DD"
+  "updated": "YYYY-MM-DD",
+  "setup_defaults": "0.9.0"
 }
 ```
 
@@ -262,8 +286,15 @@ Write key by key:
   `gemini.vertex` (for `vertex`) or `gemini.key_env` and `gemini.key_dotenv` (for `key`):
   the path on the explicit yes, `null` on "No". Never write a guessed value: a wrong type or value is
   exit 2 at Verify.
-- `gemini.agy`, `gemini.model`, `gemini.model_fallback` and `gemini.effort` are not asked.
-  Leave them out of a new file, so the defaults pinned in `amigos_config.py` apply.
+- The model keys (`codex.model`, `codex.effort`, `opus.effort`, `fable.effort`,
+  `gemini.model`, `gemini.model_fallback`, `gemini.effort`): write only those the owner
+  changed in question 7. Never write `setup_defaults` yourself. At Verify, `panel.py` fills
+  the other model keys of the user config from the defaults once, when the file has no
+  `setup_defaults` yet, and adds `setup_defaults` (the plugin version of those defaults); it
+  says so in one stderr line, which you show to the owner. So the user config records which
+  defaults its setup ran with, and a later plugin update with new defaults leaves it alone. The
+  project config is never filled: there a model key applies only when the owner wrote it.
+- `gemini.agy` is not asked. Leave it out of a new file, so the default applies.
 - `version` is 1. `updated` is today.
 - Never write a key or token value. `key_env` is a variable name; `key_dotenv` is a path.
 
@@ -277,7 +308,7 @@ The files:
    would point into every repo. A "No" writes `"key_dotenv": null` in every file this run
    writes. When only the project config is written and the user config holds a `key_dotenv`
    path, say so; the project's `null` overrides it, key by key.
-4. On the "Yes" to question 7, add the line `.claude/3amigos.local.json` to
+4. On the "Yes" to question 8, add the line `.claude/3amigos.local.json` to
    `<main checkout>/.gitignore` as a line of its own (create the file when it is missing).
    When the file does not end with a newline, add one first, so the two lines never merge.
    Then rerun `git -C <main checkout> check-ignore -q .claude/3amigos.local.json`; a non-zero
@@ -295,6 +326,9 @@ merges the configs; never merge them by hand here.
 
 - Exit 2 means a config error. It names the file path and the error. Show both, fix that file,
   and run the check again.
+- A stderr line `panel.py: added the <version> defaults of …` names the model keys just filled
+  into the user config; show it. A line `panel.py: could not add …` says the fill failed (for
+  example a read-only file); show it, and the panel still runs with the defaults.
 - Exit 0: show the effective config to the owner, as in section 7. The `files` key names the
   two files read: `{"user": <path>, "project": <path> | "none (no main checkout)"}`.
 
@@ -346,16 +380,17 @@ both. Use the existing panel with a tiny task; write no new code.
 
 ## 7. Report
 
-Seven lines, then the test tables of section 6, then one line: "You can run the setup again with `/3amigos:3amigos-setup`."
+Eight lines, then the test tables of section 6, then one line: "You can run the setup again with `/3amigos:3amigos-setup`."
 
 ```
 Panel: <a, b, c> (<source>)
-agy: <yes, Carbon <yes|no>, Argon <yes|no> | not found>
+agy: <yes, Neon <yes|no>, Argon <yes|no> | not found>
 Fallback: <vertex <project>/<location> | key <variable>[, from <file>] | none> (<source>)
 Gemini answers: <model> through <backend> | not on the panel | missing (<why>)
 Key variable: GEMINI_API_KEY <set|not set>, GOOGLE_API_KEY <set|not set>
 .gitignore: <line added | already ignored | no | no project config>
 Files: user <files.user>, project <files.project>
+Models: Codex <codex.model> <codex.effort>; Opus <opus.effort>; Fable <fable.effort>; Gemini <gemini.model>, <gemini.model_fallback> <gemini.effort> (defaults <setup_defaults of the `--show-config` line, else its defaults_version>)
 ```
 
 The sources and the file paths come from the `--show-config` line of section 5, never from

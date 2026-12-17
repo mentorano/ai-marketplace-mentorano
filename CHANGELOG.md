@@ -6,6 +6,33 @@ file keeps the history.
 
 ## 3amigos
 
+### 0.9.0
+
+The second Gemini model is `gemini-4-argon` again, not `gemini-4-carbon`: Argon is on all three
+paths (`agy`, Vertex, the key, where Google routes it to Carbon), so a machine with `agy` only
+keeps its Gemini vote. The defaults are now `setup_defaults: 0.9.0`. Fixes from a review of the
+panel runs of 12.–16.12.2026: `tally.py` refuses a stdout redirected into its own `tally.json`
+(the shell wrote the summary over the file), and `SKILL.md` describes both outputs of
+`tally.py`; the Gemini status line has the note `agy unavailable` when `agy`'s model list fails
+or it is not logged in, and `gemini.log` names "Eligibility check failed" for the model list
+too; a REST hop that ends `bad-json` or breaks the contract keeps its decoded answer text and
+`finishReason` in `gemini-<model>.raw.json`, with the credential cut out, and logs a documented
+`finishReason` (any other value as `unknown`). The REST fallback moved to `gemini_rest.py`.
+
+### 0.8.0
+
+Each voter's model and effort come from the config: `codex.model`, `codex.effort`,
+`opus.effort`, `fable.effort` (the `effort` of the Agent call, the Fable stand-ins included) and,
+as before, `gemini.model`, `gemini.model_fallback`, `gemini.effort`. New defaults: Codex
+`gpt-6.3-astra` at `medium` (was `gpt-6-astra`), Opus at `high`, Fable at `medium`, Gemini
+`gemini-4-neon` then `gemini-4-carbon` at `medium` (was Carbon then Argon at `high`; Argon is
+deprecated; 0.9.0 brings Argon back as the second model). `panel.py --effort` now overrides `codex.effort` for one run only, and the env var
+`AMIGOS_CODEX_MODEL` is gone. A user config written by an older setup gets the missing model and
+effort keys from these defaults once, at the first `panel.py` read, plus `setup_defaults: 0.8.0`;
+values already there stay, and a config with `setup_defaults` is never filled again.
+`/3amigos:3amigos-setup` asks for the models and efforts (question 7) and has a short path for
+them alone (`/3amigos:3amigos-setup models …`, "change the models of the amigos").
+
 ### 0.7.0
 
 The voters may search the web: `panel.py` starts Codex with `--search`, and the
@@ -47,6 +74,39 @@ sentence equals its field, inference is marked as inference, and every `TODO:`
 is answered or left on purpose.
 
 ## captain
+
+### 0.37.1
+
+The audit of main's Bash calls allows `new-session-tab.py --self-review='self-review: …'` (utils
+0.11.0) for the handover tab, and `reference/tools.md` names the flag.
+
+### 0.37.0
+
+The owner's kickoff grants the merge into the default branch and the deploys he names (R10,
+`reference/queue.md` § Kickoff grants). The start words `merge=<branch>` and `deploy=<stages>`
+(`/captain 1h merge=master deploy=test,prod`), or the same asked in his own words ("merged into
+master and deployed to test and prod"), in the `/captain` prompt or in the plain message that
+names the captain and starts the run: main merges and deploys after the R5 gate and green
+tests, without queueing and without asking for `/captain merge`. The guard records the merge
+grant only from the typed prompt (a plain kickoff stays pending until the model's next captain
+Skill call, within 10 minutes) and says so in one line; a question, a quote, a negation, a
+`/captain resume` or a prompt over 2000 characters grants nothing, and "do not merge into master"
+ends a live grant. `audit-main.py` replays the same grants. Deploys are held by the rule: the
+stages, commands and his verbatim words go to `run.md`, a production stage that deploys from the
+default branch waits for the merge. Force push, history rewrites, shared DBs and unnamed
+external writes stay queued.
+
+### 0.36.0
+
+Captain's own Codex votes run on `gpt-6.3-astra` at effort `medium` (the owner's choice,
+16.12.2026): a mini-consensus opinion and the full consensus without 3amigos, which ran Codex at
+`high` before. Reviews and consults stay on `gpt-6.1-terra`.
+
+### 0.35.1
+
+A full-consensus panel no longer passes `--effort high`: each voter runs at the effort of the
+3amigos config (Codex `codex.effort`, the Opus and Fable Agent calls `opus.effort` and
+`fable.effort`), and captain passes another effort only when the owner asked for one for the task.
 
 ### 0.35.0
 
@@ -215,6 +275,30 @@ type `/clear`, then `/captain resume` (R21, `reference/handoff.md`).
 
 ## clean-code
 
+### 0.11.0
+
+New skill `e2e-use-cases`: the functionality written as use cases in `docs/testing` (tags for
+e2e, writes, smoke and what may run on production), a map from each e2e check to its use case
+and back, e2e tests that take the environment's address as a required argument, and a run
+that writes only what its register lists, cleans up on every exit and from the register at the
+next start, and compares the other rows one by one.
+Starting the skill is the owner's yes for the production run, which covers only the use cases
+tagged for production; a pass by hand in a browser follows a green e2e, before the cleanup.
+
+New skill `test-optimize`: makes the tests of a repository faster and leaner without
+weakening them. The use cases in `docs/testing` are the invariant and are written first when
+they are missing; then a baseline, a profile of where the time goes, merges of asserts that
+share a setup, tables, fixtures, parallel suites and shorter waits, with product code
+untouched. Seven proof gates close the pass, run again after the clean-code pass: the same
+use case IDs, the same executed tests, coverage of the whole set not lower, a check-by-check
+comparison by an agent that did not write the change, deliberate faults run against the old
+and the new tests, ten runs of the whole set under load, and the table of dropped tests with
+the test that proves each. `clean-code` "Tests are code" now says that a setup runs once for
+the checks that share it, through one test, a read-only fixture or a table, and that two
+kinds of test may pass 20 lines: the steps of one flow, and independent checks on an
+expensive setup no fixture can share, each a named step with a soft assert. The compare
+rules let such a test stand with one sentence in the report.
+
 ### 0.10.0
 
 The top level of a shell script is a `<main>` row judged on
@@ -268,6 +352,51 @@ The defragmenter self-reviews before its report: every rule a removed line carri
 file that stays or is named under **Removed**.
 
 ## utils
+
+### 0.13.0
+
+Four skills adapted from the superpowers plugin (MIT, notice in
+`plugins/utils/skills/THIRD-PARTY-NOTICES.md`), so superpowers can be turned off:
+`brainstorming`, `systematic-debugging`, `test-driven-development` and `writing-skills`. The
+spec goes to `docs/plans/` and is the last document before the code: no implementation plan,
+and the spec gets a short part for the builder (the files touched, the five inputs most likely to
+break the change, each with its test). The spec is self-reviewed before the builder check. The
+visual companion is gone; mockups go on a `review-page`. TDD keeps only a local clean up after
+green; the full cleanup comes after the reviews. Checks on one expensive setup may share a test by
+`clean-code:test-optimize`'s merge rule. A test of an agent document's required content counts as
+its red test. Verification is the repository's whole test suite plus `self-review`; no pull
+request unless one is asked for. Not copied: writing-plans, executing-plans,
+subagent-driven-development (captain covers it), using-git-worktrees and the skills nobody used.
+
+### 0.12.0
+
+Every writer subagent runs its self-review in its own context: a `SubagentStop` hook applies the
+Stop check to the subagent's own transcript, so a subagent that changed any file or made a commit
+with no result line after its last change is sent back once. Its final report
+(`SubagentHandback`) counts as text; the result line may stand on its own line (after a list
+number or a topic ID), after a sentence end as captain's report item 2 asks
+(`… commit 2e11ec1. self-review: 0 findings, …`), carry a note (`self-review (manual): …`) or say
+`self-review: no files`. A message from the coordinator (`SendMessage` to a running subagent)
+starts a new turn. In the main session too, a change after the review needs a new review before
+the commit. Replayed on the 300 newest subagent transcripts of the owner's laptop: 15 would have
+been sent back once. Not checked live: whether the subagent is sent back before or after its
+caller already got the report.
+
+### 0.11.0
+
+The self-review of a handover, a spec, a plan or a commit can no longer be skipped quietly.
+`new-session-tab.py` opens no tab for a prompt (other than a slash command) without
+`--self-review='self-review: <n> findings, <m> fixed, <k> rejected, <d> decisions'`, the result
+line of the `utils:self-review` pass on the prompt file (`FAILED NO-SELF-REVIEW` before any tab).
+The plugin now has hooks (`hooks/self_review_hooks.py`): after a `handover-*.md` or `handoff-*.md`
+is written, one line of context asks for the pass at once; and a Stop check of the main session
+does not let a turn end once when it wrote a spec, a plan or a handover with no result line after
+the last write, or made a commit with no result line anywhere in the turn (the pass comes before
+the commit; a merge's plain `--no-edit` and `--dry-run` are no commit, a failed call counts for
+nothing). The result line is a line of its own; `self-review: skipped <reason>` lets the turn end,
+and a second stop always ends. The turn starts at the owner's last prompt, by the transcript's
+`promptSource` and `origin` fields; the Stop event's `last_assistant_message` is read too. A
+subagent's work is not checked. A broken hook stays silent and never blocks.
 
 ### 0.10.0
 

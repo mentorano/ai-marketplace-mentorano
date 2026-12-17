@@ -31,12 +31,17 @@ row: {"id","decision": {field: value|null}|null,"kind","details": {secondary fie
 them. Prints a summary: item count, count per kind, "invalid", "skipped" [{"file","why"}],
 "missing" {voter: [ids other voters voted on but this one did not validly; a skipped voter
 misses them all]} and the file path.
+
+Never redirect stdout into tally.json: the shell then writes the summary over the file tally.py
+writes. Save stdout as tally.out instead; tally.py refuses (exit 2, nothing written) when its
+stdout is the tally.json it would write.
 """
 import argparse
 import collections
 import json
 import os
 import re
+import sys
 
 
 def canon(value):
@@ -108,6 +113,15 @@ def judge(votes, fields, panel):
     return kind, decision, details
 
 
+def stdout_is(path):
+    """True when stdout is redirected into the file at path."""
+    try:
+        out, target = os.fstat(sys.stdout.fileno()), os.stat(path)
+    except (OSError, ValueError):
+        return False
+    return (out.st_dev, out.st_ino) == (target.st_dev, target.st_ino)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", required=True)
@@ -122,6 +136,9 @@ def main():
         ap.error(f"--voters {panel}: the panel size must be at least 1")
     if len(a.files) > panel:
         ap.error(f"{len(a.files)} files but --voters {panel}: pass only the panel's files")
+    path = os.path.join(os.path.dirname(os.path.abspath(a.files[0])), "tally.json")
+    if stdout_is(path):
+        ap.error(f"stdout is {path}, the file tally.py writes: save stdout as tally.out instead")
     names = [os.path.basename(f).rsplit(".", 1)[0] for f in a.files]
     dup = sorted(n for n, c in collections.Counter(names).items() if c > 1)
     if dup:
@@ -145,7 +162,6 @@ def main():
         kinds[kind] += 1
         out.append({"id": shown[i], "decision": decision, "kind": kind, "details": details, "votes": votes})
     missing = {name: [shown[i] for i in keys if i not in voters.get(name, {})] for name in names}
-    path = os.path.join(os.path.dirname(os.path.abspath(a.files[0])), "tally.json")
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=1)
     print(json.dumps({"items": len(keys), **kinds, "invalid": invalid, "skipped": skipped,

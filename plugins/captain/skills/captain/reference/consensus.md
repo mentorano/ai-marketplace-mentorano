@@ -57,7 +57,7 @@ One voter at a time, never a panel.
 2. With a box, the agent gets the absolute park time from its prompt. Before each opinion in
    the chain it recomputes the time left with `date`; each opinion's timeout is the smaller of
    240 s and the time left before park. No box: 240 s each.
-3. The chain, one opinion at a time (mini-consensus prompt): Codex (effort `medium`,
+3. The chain, one opinion at a time (mini-consensus prompt): Codex (`gpt-6.3-astra`, effort `medium`,
    `command timeout 240`); if it fails, hits its usage limit or returns no valid
    `D<n>: AGREE|DISAGREE — reason` lines, a Fable agent (`captain:worker` with
    `model: "fable"`) told the same time budget; if Fable fails too, a `captain:worker` agent.
@@ -120,7 +120,8 @@ architecture and code triage, which are captain's usual decisions.
 
 **Who runs what.** One panel runner (`captain:runner`) per external voter on the panel,
 launched in parallel, each running `panel.py --panel <the panel> --voters <that one voter>` (`--no-agy` per
-**Tools** below, `--effort high`) and reporting when its voter ends, so a missing voter's
+**Tools** below; no `--effort`, so Codex runs at `codex.effort` of the 3amigos config, unless
+the owner asked for an effort for this task) and reporting when its voter ends, so a missing voter's
 stand-in starts as soon as that voter ends. Exactly one of them, the one main marks
 `config: yes` and launches first, runs `panel.py --show-config` first (DL2) and sends that line (`panel`,
 `external`) to main at once by `SendMessage`, then goes on without waiting; its voter is
@@ -128,7 +129,8 @@ Gemini when Gemini is on the panel, else Codex when Codex is on it and not dropp
 Main launches the other external runner and the Opus and Fable voters of the panel when that
 line arrives, so all voters run in parallel: the Opus voter (`captain:deep`) only when `opus`
 is on the panel, the Fable voter (`captain:worker` with `model: "fable"`) when `fable` is,
-and any Fable stand-in, in the background; a subagent cannot nest them. A config error
+and any Fable stand-in, in the background, each Agent call with `effort` = `opus.effort` or
+`fable.effort` of that config line (another effort only when the owner asked for one for this task); a subagent cannot nest them. A config error
 (exit 2) is the config runner's final report and it runs nothing; main then takes the safer
 option, as for a panel with no time. A panel without external voters needs no runner for
 voters; the config runner still runs `--show-config` and the tally. The report on a
@@ -182,7 +184,7 @@ why main sent it to a panel.
 ## Fallback without 3amigos
 
 The `3amigos` skill is not installed → main puts the full consensus prompt (lettered options,
-one `Vote: <letter> — <reason>` line) in parallel to Codex (effort `high`,
+one `Vote: <letter> — <reason>` line) in parallel to Codex (`gpt-6.3-astra`, effort `medium`,
 `command timeout 300`) through a `captain:runner`, a Fable voter and a `captain:deep`
 voter, and agy when the config `tools` has it. Same time rules as above.
 At least 2 valid votes; a missing voter counts as missing. The majority wins; a tie or fewer

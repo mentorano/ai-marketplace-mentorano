@@ -4,7 +4,13 @@
     python3 new-session-tab.py --dir=<abs dir> --prompt-file=<abs file> --name=<session name>
         [--reply-to=<this session's name>] [--terminal=auto|supacode|cmux|none] [--permission-mode=<mode>]
         [--wait=20] [--name-prefix=<p>] [--fresh-worktree]
+        --self-review='self-review: <n> findings, <m> fixed, <k> rejected, <d> decisions'
     python3 new-session-tab.py --version          prints the utils plugin version
+
+0. The self-review: a prompt that is not a slash command opens no tab without `--self-review`, the
+   result line of the `utils:self-review` pass on the prompt file (FAILED NO-SELF-REVIEW, before any
+   tab and before the handshake copy). A value of another shape is FAILED BAD-SELF-REVIEW. A slash
+   command needs none: a command that resumes from a handoff file reviews that file itself.
 
 1. The terminal: `--terminal=supacode` or `cmux` as given, `none` → no tab. `auto` (the default):
    Supacode when this session runs in it (TERM_PROGRAM=supacode and SUPACODE_WORKTREE_ID set) and
@@ -95,6 +101,7 @@ SESSION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 TAB_ID = re.compile(r"^[0-9A-Fa-f][0-9A-Fa-f-]{7,63}$")
 SURFACE_REF = re.compile(r"surface:\d+|[0-9A-Fa-f]{8}-[0-9A-Fa-f-]{27,}")
 MIRRORED_MODES = {"auto", "acceptEdits", "dontAsk"}
+SELF_REVIEW = re.compile(r"^self-review: \d+ findings?, \d+ fixed, \d+ rejected, \d+ decisions?$")
 PERMISSION_MODES = {"acceptEdits", "auto", "bypassPermissions", "default", "dontAsk", "plan"}
 TERMINALS = ("auto", "supacode", "cmux", "none")
 REPLY_TO_MAX = 300  # SendMessage's `to` limit
@@ -348,6 +355,17 @@ def reply_to_name(claude: str, env) -> str:
     return names[0]
 
 
+def require_self_review(args, prompt: Path) -> None:
+    """A prompt that is not a slash command opens no tab without the self-review result line."""
+    if args.self_review is None:
+        raise Failed("NO-SELF-REVIEW", f"run the utils:self-review skill on {prompt} first and pass its "
+                                       "result line as --self-review='self-review: <n> findings, <m> fixed, "
+                                       "<k> rejected, <d> decisions'")
+    if not SELF_REVIEW.match(args.self_review.strip()):
+        raise Failed("BAD-SELF-REVIEW", f"--self-review {args.self_review!r} must be the result line "
+                                        "'self-review: <n> findings, <m> fixed, <k> rejected, <d> decisions'")
+
+
 def handshake_prompt(args, claude: str, env) -> tuple[str, Path]:
     """(the HANDSHAKE line, the prompt file the tab reads): `<name>.handshake.md`, the handshake paragraph
     and then the prompt file's bytes, or the prompt file itself when it is a slash command."""
@@ -359,6 +377,7 @@ def handshake_prompt(args, claude: str, env) -> tuple[str, Path]:
     command = SLASH_COMMAND.match(text)
     if command and not os.path.lexists(command.group(1).decode("ascii")):  # `/tmp ...` is a path
         return "HANDSHAKE-NONE slash-command", prompt
+    require_self_review(args, prompt)
     reply_to = args.reply_to if args.reply_to is not None else reply_to_name(claude, env)
     wrapped = prompt.parent / f"{args.name}.handshake.md"
     head = HANDSHAKE.format(reply_to=reply_to, name=args.name).encode("utf-8")
@@ -532,6 +551,9 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--name-prefix", default=None,
                         help="the caller's session name prefix: put in front "
                              "of --name when the name does not start with it")
+    parser.add_argument("--self-review", default=None,
+                        help="the result line of the utils:self-review pass on the prompt file; "
+                             "required unless the prompt is a slash command")
     parser.add_argument("--fresh-worktree", action="store_true",
                         help="Supacode, only right after `supacode repo worktree-new`: close that worktree's "
                              "bootstrap tab after TAB-OK (in a handover it would close the caller)")

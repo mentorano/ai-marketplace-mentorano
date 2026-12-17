@@ -57,7 +57,8 @@ that writer by `SendMessage` (DL3), before the DL1 list. In doubt → delegate (
   `reference/queue.md`; the exact name, never a bare `self-review`), `utils:one-by-one` (only
   main talks to the owner) and `utils:new-session-tab`
   (args `prefix=<session_prefix>` when the config has one, so the new session gets it) with its `python3 '<utils>/skills/new-session-tab/scripts/new-session-tab.py' --dir=... ...`
-  (never `--fresh-worktree`; the prompt file is the skill's `./tmp/handover-<topic>-<date>.md`).
+  (never `--fresh-worktree`; the prompt file is the skill's `./tmp/handover-<topic>-<date>.md`;
+  `--self-review='<the self-review result line>'` after the `utils:self-review` pass on it).
   `Artifact` `open` and `read`; `SendUserFile` of files under `./tmp/captain/`.
 - `Skill` for `captain`, `captain:captain`, `captain:captain-setup` (the config start step) and
   `3amigos:3amigos` (main runs the panel itself; its voters are `Agent` launches; `panel.py`,
@@ -203,9 +204,10 @@ bypasses the alias, because `codex` is an argument of `timeout`, not a shell wor
 also portable to Linux, where `timeout` cannot exec the shell builtin `command`. (Typed
 directly without a timeout, the equivalent is `command codex --search exec …`.)
 
-Model id (KB7): `gpt-6.1-terra` by default, for every review, consult and mini-consensus vote;
+Model id (KB7): `gpt-6.1-terra` by default, for every review and consult; `gpt-6.3-astra` at
+effort `medium` for every vote (a mini-consensus opinion, and the full consensus without 3amigos);
 `gpt-6-astra` only for complex creative or research work (a creative draft, a research
-consult, a hard architecture vote). Always the full id: a bare short name ("terra", "astra")
+consult). Always the full id: a bare short name ("terra", "astra")
 fails with HTTP 400 "The 'astra' model is not supported when using Codex with a ChatGPT
 account".
 
@@ -266,7 +268,7 @@ LOG='<literal log prefix from step 1>'
   writer by that path, never through main (KT1).
 - The runner's prompt carries the model rule, unchanged (it holds without the plugin agent
   types, R4):
-  `Choose the Codex model yourself: gpt-6.1-terra (effort high for a review, medium for a consult or vote) by default, gpt-6-astra only for a creative or research task.`
+  `Choose the Codex model yourself: gpt-6.1-terra (effort high for a review, medium for a consult) by default, gpt-6.3-astra effort medium for a vote, gpt-6-astra only for a creative or research task.`
 - The runner's prompt ends with this line, unchanged:
   `Your final report (after re-invocation, not an interim one): the verdict line VERBATIM, the count of findings (blocking / non-blocking), the path of the -o final file, and the exit code. Not the findings themselves. No commentary. Add one line: Model: <full id> <effort> — <one-line reason for the choice>.`
   A hand-back that says it waits on background work is interim: it carries no verdict. Main
@@ -300,10 +302,11 @@ current reviewer for that loop (R6).
 **As a voter (R9):** in a full consensus Codex is the 3amigos panel's Codex voter, beside
 the Gemini voter when both are on the panel: one `captain:runner` per external voter, in
 parallel, runs `panel.py --panel <the panel> --voters <that voter>` (Codex only when not off or at its usage
-limit), `--no-agy` for Gemini when it applies, `--effort high` and `--deadline` min(600 s,
-park − 5 min), 600 s with no box, and reports when its voter ends (`reference/consensus.md`). Each voter keeps its 3amigos model (Codex
-`gpt-6-astra`, set in `panel.py`; Gemini from the 3amigos config), not captain's choice. For a mini-consensus opinion: the
-same command as a review with terra `medium` and `command timeout 240` (with a box, never past
+limit), `--no-agy` for Gemini when it applies, no `--effort` (unless the owner asked for one for
+this task) and `--deadline` min(600 s,
+park − 5 min), 600 s with no box, and reports when its voter ends (`reference/consensus.md`). Each voter keeps its 3amigos model and effort (Codex,
+Gemini, Opus and Fable from the 3amigos config), not captain's choice. For a mini-consensus opinion: the
+same command as a review with `gpt-6.3-astra` `medium` and `command timeout 240` (with a box, never past
 the park deadline) and the mini-consensus template. A usage limit or any failure → that vote counts as
 missing; in a panel the Fable stand-in replaces it.
 

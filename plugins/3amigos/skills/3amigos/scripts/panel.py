@@ -2,7 +2,7 @@
 """Run the external voters of a 3amigos panel (Codex, Gemini) on one task with a JSON contract.
 
 Usage: panel.py --task TASK.md --input DATA.md --out DIR [--voters codex]
-                [--deadline 600] [--effort medium] [--require KEY=N ...]
+                [--deadline 600] [--effort LEVEL] [--require KEY=N ...]
        panel.py --check ANSWER.json [--require KEY=N ...]
        panel.py --show-config [--panel a,b,c]
 
@@ -25,6 +25,11 @@ over the project config, then the user config, then the default panel codex, gem
 the effective config as one JSON line (values and where each came from, never a key or a token) and runs
 no voter. A broken config, a bad --panel or a --voters name outside the panel exits 2, for a run and for
 --show-config; --check reads no config.
+
+Codex runs the model codex.model at the effort codex.effort of the effective config; --effort overrides
+the effort for this run only. On its first read of a user config without "setup_defaults" (written by an
+older setup), panel.py adds the missing model and effort keys from the defaults once and says so on stderr
+(amigos_config.fill_model_defaults); it never changes a value that is already there.
 """
 import argparse
 import json
@@ -44,7 +49,6 @@ import amigos_config  # noqa: E402  (sibling module, found through the line abov
 import gemini  # noqa: E402  (sibling module)
 
 VOTERS = ("codex", "gemini")
-CODEX_MODEL = os.environ.get("AMIGOS_CODEX_MODEL", "gpt-6-astra")
 
 
 def find_bin(name):
@@ -55,9 +59,11 @@ def find_bin(name):
     return None
 
 
-def command(voter, out_dir, work, effort):
-    """The voter's command line; the prompt goes on stdin and the answer to <out>/<voter>.final.txt."""
-    return [find_bin("codex"), "--search", "exec", "-m", CODEX_MODEL, "-c", f"model_reasoning_effort={effort}",
+def command(voter, out_dir, work, codex):
+    """The voter's command line; the prompt goes on stdin and the answer to <out>/<voter>.final.txt.
+    codex is {"model", "effort"}."""
+    return [find_bin("codex"), "--search", "exec", "-m", codex["model"],
+            "-c", f"model_reasoning_effort={codex['effort']}",
             "-s", "read-only", "--skip-git-repo-check", "-C", work,
             "-o", os.path.join(out_dir, f"{voter}.final.txt"), "-"]
 
@@ -139,7 +145,7 @@ def work_dir(out_dir, voter):
     return work
 
 
-def run_once(voter, prompt, out_dir, timeout, effort):
+def run_once(voter, prompt, out_dir, timeout, codex):
     """One attempt. Returns (obj, why); previous final/json files of this voter are removed first."""
     for suffix in ("final.txt", "json"):
         try:
@@ -147,7 +153,7 @@ def run_once(voter, prompt, out_dir, timeout, effort):
         except FileNotFoundError:
             pass
     work = work_dir(out_dir, voter)
-    cmd = command(voter, out_dir, work, effort)
+    cmd = command(voter, out_dir, work, codex)
     if not cmd[0]:
         return None, "missing-binary"
     log = stdin = None
@@ -181,7 +187,7 @@ def run_once(voter, prompt, out_dir, timeout, effort):
             stdin.close()
 
 
-def run(voter, prompt, out_dir, deadline, effort, require):
+def run(voter, prompt, out_dir, deadline, codex, require):
     why = ""
     end = time.monotonic() + deadline
     for attempt in (1, 2):
@@ -189,7 +195,7 @@ def run(voter, prompt, out_dir, deadline, effort, require):
         if left <= 0:
             why = "deadline"
             break
-        obj, why = run_once(voter, prompt, out_dir, left, effort)
+        obj, why = run_once(voter, prompt, out_dir, left, codex)
         if not why:
             why = check(obj, require)
         if not why:
@@ -229,6 +235,19 @@ def check_file(path, require):
     return {"voter": voter, "status": "missing" if why else "ok", "why": why, "file": "" if why else path}
 
 
+def fill_user_config():
+    """Adds the missing model and effort defaults to an older user config once, and says so on stderr."""
+    home = os.environ.get("HOME") or os.path.expanduser("~")
+    path = os.path.join(home, amigos_config.USER_FILE)
+    added, why = amigos_config.fill_model_defaults(path)
+    if why:
+        print(f"panel.py: could not add the {amigos_config.DEFAULTS_VERSION} model defaults to {path}: {why}; "
+              "the panel runs with the defaults and tries again next time", file=sys.stderr)
+    if added:
+        print(f"panel.py: added the {amigos_config.DEFAULTS_VERSION} defaults of {', '.join(added)} "
+              f"to {path}", file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--task")
@@ -239,7 +258,8 @@ def main():
     ap.add_argument("--panel", type=panel_arg, help="this run's panel, three voters a,b,c")
     ap.add_argument("--show-config", action="store_true", help="print the effective config; run no voter")
     ap.add_argument("--deadline", "--timeout", dest="deadline", type=int, default=600)
-    ap.add_argument("--effort", default="medium")
+    ap.add_argument("--effort", choices=amigos_config.CODEX_EFFORTS,
+                    help="Codex effort for this run only; default: codex.effort of the config")
     ap.add_argument("--require", type=require_arg, action="append", default=[])
     ap.add_argument("--check", metavar="ANSWER.json", help="validate one answer file; run no voter")
     ap.add_argument("--no-agy", action="store_true", help="drop the agy hops of the Gemini voter")
@@ -247,6 +267,7 @@ def main():
     if a.check:
         print(json.dumps(check_file(a.check, a.require), ensure_ascii=False))
         return 0
+    fill_user_config()
     cfg = amigos_config.load(panel=a.panel)
     if cfg["errors"]:
         for err in cfg["errors"]:
@@ -270,6 +291,7 @@ def main():
                  "=== DATA ===\n" + open(a.input).read())
     os.replace(tmp, prompt)
     require = a.require
+    codex = dict(cfg["codex"], effort=a.effort or cfg["codex"]["effort"])
     lock = threading.Lock()
 
     def work(v):
@@ -278,7 +300,7 @@ def main():
                 res = gemini.run_gemini(prompt, out_dir, a.deadline, cfg["gemini"], validator(require),
                                         no_agy=a.no_agy, project_root=cfg["project_root"])
             else:
-                res = run(v, prompt, out_dir, a.deadline, a.effort, require)
+                res = run(v, prompt, out_dir, a.deadline, codex, require)
         except Exception as exc:  # a voter must always produce a result line
             res = {"voter": v, "status": "missing", "why": f"error: {type(exc).__name__}", "file": ""}
             if v == "gemini":

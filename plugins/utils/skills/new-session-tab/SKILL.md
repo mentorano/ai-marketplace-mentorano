@@ -26,8 +26,11 @@ prompt file. For a background session to reach from a phone, use `bg-claude-rc` 
    `--name-prefix=<p>`; the script puts it in front of a name that does not start with it, and
    the name on the result line is the one to use.
 3. Open the tab with the script below, `--dir` the repository (or worktree) root, `--prompt-file`
-   the absolute path of that file. Do not write a "message me when you start" line into the
-   prompt: the script adds the handshake (see [The handshake](#the-handshake)).
+   the absolute path of that file, `--self-review` the result line of step 1's pass, quoted
+   (`--self-review='self-review: 3 findings, 3 fixed, 0 rejected, 0 decisions'`). Without it the
+   script opens no tab (`FAILED NO-SELF-REVIEW`): the pass of step 1 is not optional. Do not
+   write a "message me when you start" line into the prompt: the script adds the handshake (see
+   [The handshake](#the-handshake)).
 4. Tell the user the result line. After `TAB-OK`, wait for `STARTED` as in
    [After TAB-OK](#after-tab-ok-wait-for-started). On `TAB-NONE <reason> prompt=<file>`, give them
    the command to paste into a new tab of their own, with that `prompt=` file (the handshake
@@ -35,7 +38,7 @@ prompt file. For a background session to reach from a phone, use `bg-claude-rc` 
    `cd '<dir>' && claude -n <name> "$(cat '<file>')"`. After a `FAILED` from before any tab opened
    (`NON-ASCII`, `NO-SUPACODE`, `NO-CMUX`, `NOT-IN-A-SUPACODE-WORKTREE`, `MARKER`, `BAD-PATH`),
    run the script again with `--terminal=none`: it writes the copy and prints `TAB-NONE` with
-   it. The other pre-tab failures (the other `BAD-*` codes, `NO-CLAUDE-PATH`, `HANDSHAKE-FILE`) need their cause fixed
+   it. The other pre-tab failures (the other `BAD-*` codes, `NO-CLAUDE-PATH`, `HANDSHAKE-FILE`, `NO-SELF-REVIEW`) need their cause fixed
    first; `HANDSHAKE-FILE` means a file of the copy's name that the script did not write, so pick
    another `--name` or move that file. After any other `FAILED`
    (`TAB-ELSEWHERE`, `TAB-DEAD`, `TAB-NEW-FAILED`, `SUPACODE-ERROR`, `CMUX-ERROR`) a tab may
@@ -132,7 +135,8 @@ session runs in the only tab of its worktree.
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/new-session-tab/scripts/new-session-tab.py" \
   --dir=<abs dir> --prompt-file=<abs file> --name=<session name> [--reply-to=<this session's name>] \
-  [--terminal=auto|supacode|cmux|none] [--permission-mode=<mode>] [--wait=20] [--name-prefix=<p>] [--fresh-worktree]
+  [--terminal=auto|supacode|cmux|none] [--permission-mode=<mode>] [--wait=20] [--name-prefix=<p>] [--fresh-worktree] \
+  --self-review='self-review: <n> findings, <m> fixed, <k> rejected, <d> decisions'
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/new-session-tab/scripts/new-session-tab.py" --version
 ```
 

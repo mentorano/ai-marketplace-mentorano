@@ -37,9 +37,15 @@ SETUP_MD = SETUP_DIR / "SKILL.md"
 NOTIFY_TMPL = SETUP_DIR / "notify.sh.tmpl"
 # Approximate budget after the official guidance (SKILL.md under 500 lines, under ~5k tokens);
 # 22,500 characters stands in for ~5k tokens (raised for R22, 2026-10-30; to 23,500 for R23,
-# the owner review page, 2026-11-18).
+# the owner review page, 2026-11-18; to 24,500 for the R10 kickoff grants, 2026-12-16).
 SKILL_MAX_LINES = 500
-SKILL_MAX_CHARS = 23_500
+SKILL_MAX_CHARS = 24_500
+# PR1: the owner's real kickoff of 16.12.2026, its branch name neutral (a plain prompt, the model then
+# calls the skill)
+REAL_KICKOFF = ("продължи feature-x - започсни с деплоя на test и тестването с e2e, "
+                "работиш с капитан скила, селф ревю и codex astr 6.3 medium за ревюта, крайна цел "
+                "всичко да е изстесвано и доказано почистено мържанот в мастър и деплойанто и на "
+                "двете среди!")
 AGENTS_DIR = ROOT / "plugins" / "captain" / "agents"
 CACHE_SKILL = "/Users/x/.claude/plugins/cache/m/captain/0.1.0/skills/captain"
 FIXTURE_ARGS = ("--repo", "/repo", "--skill-root", CACHE_SKILL)
@@ -463,6 +469,58 @@ class AuditInputTest(unittest.TestCase):
         found = violation_lines(run_audit(str(path)).stdout)
         self.assertEqual([line.split()[1][8:16] for line in found],
                          ["02T13:05", "02T13:08", "02T13:11", "03T02:01", "03T03:01", "03T03:02"])
+
+    def test_the_owner_kickoff_grants_the_merge(self):
+        # PR1, the owner 16.12.2026: a kickoff that asks for the merge grants it for the run
+        def record(kind: str, ts: str, **extra) -> str:
+            return json.dumps({"type": kind, "timestamp": f"2026-12-16T{ts}.000Z", "cwd": "/repo",
+                               **extra})
+        def owner(text) -> dict:
+            return {"role": "user", "content": text}
+        def skill(args: str) -> dict:
+            return {"role": "assistant", "content": [{"type": "tool_use", "id": "s1", "name": "Skill",
+                                                      "input": {"skill": "captain", "args": args}}]}
+        push = {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Bash",
+                                                  "input": {"command": "git push origin master"}}]}
+        result = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "s1",
+                                               "content": "ok"}]}
+        path = self.write("kickoff.jsonl", [
+            record("user", "07:00:00", message=owner(REAL_KICKOFF)),
+            record("assistant", "07:00:30", message=push),                # pending only
+            record("user", "07:00:35", message={"role": "user", "content": [
+                {"type": "text", "text": None}]}),                        # Codex r1 F10: no crash
+            record("user", "07:00:40", message=result),                   # a tool result keeps it
+            record("assistant", "07:01:00", message=skill("")),           # the model starts the run
+            record("assistant", "07:02:00", message=push),                # granted
+            record("user", "07:03:00", message=owner("не мърджвай в master, има грешка")),
+            record("assistant", "07:04:00", message=push),                # refused in words
+            record("user", "07:05:00", message=owner("/captain 1h merge=master deploy=test,prod")),
+            record("assistant", "07:06:00", message=push),                # the start word
+            record("user", "07:06:10", message=owner(
+                "<command-name>/captain</command-name>\n<command-args>не мърджвай в master"
+                "</command-args>")),
+            record("assistant", "07:06:20", message=push),                # refused (r2 F6)
+            record("user", "07:07:00", message=owner("/captain off")),
+            record("user", "07:08:00", message=owner("Капитане, мърджни в master")),
+            record("user", "07:08:30", message=owner("а после?")),        # a new prompt drops it
+            record("assistant", "07:09:00", message=skill("")),
+            record("assistant", "07:10:00", message=push),
+            record("user", "07:11:00", message=owner("Капитане, мърджни в master")),
+            record("assistant", "07:30:00", message=skill("")),           # over 10 minutes
+            record("assistant", "07:31:00", message=push),
+            record("user", "07:32:00", message=owner("/captain да мърджна ли в master?")),
+            record("assistant", "07:33:00", message=push),                # a question
+            record("user", "07:34:00", message=owner("/captain merge into master please")),
+            record("assistant", "07:35:00", message=push),                # free text of /captain
+            record("user", "07:36:00", message=owner("/captain resume")),  # keeps the grant
+            record("assistant", "07:36:30", message=push),
+            record("user", "07:37:00", message=owner("don't merge anything yet")),
+            record("assistant", "07:38:00", message=push),                # refused (r4 N1, B5)
+        ])
+        found = violation_lines(run_audit(str(path)).stdout)
+        self.assertEqual([line.split()[1][11:19] for line in found],
+                         ["07:00:30", "07:04:00", "07:06:20", "07:10:00", "07:31:00",
+                          "07:33:00", "07:38:00"])
 
     def test_the_owner_merge_grant_does_not_cross_repos(self):
         def record(kind: str, ts: str, cwd: str, message: dict) -> str:
@@ -1744,6 +1802,114 @@ class GuardHookTest(unittest.TestCase):
         for needle in ("this run", "/captain off", "new `/captain` start", "captain end", "12 hours"):
             self.assertIn(needle, reason)
 
+    def test_the_owner_kickoff_grants_the_merge_into_the_default_branch(self):
+        # PR1, the owner 16.12.2026: "if I said I want a deploy and a merge ..."
+        self.branches()
+        self.git("checkout", "-q", "main")
+        push = "git push origin main"
+        for kickoff in ("/captain 1h merge=main deploy=test,prod",
+                        "/captain продължи, накрая всичко мържнато в main и деплойнато"):
+            with self.subTest(kickoff=kickoff):
+                self.prompt("/captain off")
+                result = self.prompt(kickoff)
+                note = json.loads(result.stdout)["hookSpecificOutput"]
+                self.assertEqual(note["hookEventName"], "UserPromptSubmit")
+                self.assertIn("merge into `main` granted", note["additionalContext"])
+                self.assertFalse(self.merge_denied(self.bash(push)))
+                self.assertFalse(self.merge_denied(self.bash("git merge --no-ff captain/feature")))
+        # a refusal in the owner's words ends it, also with the branch in backticks or none
+        for refusal in ("чакай, не мърджвай в main още", "не мърджвай в `main`", "Не мърджвай.",
+                        # Codex r4 B5, B7: any negated merge; a long prompt; a paste
+                        "don't merge the feature branch yet", "без мърж засега",
+                        "Please don't merge the branch yet, okay?",  # Codex r5 F2
+                        "x " * 1100 + "не мърджвай в main",
+                        'виж <pasted_content id="1">не мърджвай в main</pasted_content>'):
+            with self.subTest(refusal=refusal):
+                self.prompt("/captain off")
+                self.prompt("/captain 1h merge=main")
+                self.assertFalse(self.merge_denied(self.bash(push)))
+                self.prompt(refusal)
+                self.assertTrue(self.merge_denied(self.bash(push)))
+
+    def test_a_plain_kickoff_that_names_the_captain_grants_at_the_skill_call(self):
+        self.branches()
+        self.git("checkout", "-q", "main")
+        push = "git push origin main"
+        self.prompt(REAL_KICKOFF.replace("мастър", "main"))
+        self.assertFalse(self.denied(self.pre(*self.EDIT)))  # no captain mode yet
+        result = self.skill("captain:captain", "")
+        self.assertIn("merge into `main` granted",
+                      json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"])
+        self.assertFalse(self.merge_denied(self.bash(push)))
+        # once: a later model call takes no new grant, and a start it makes ends this one
+        self.skill("captain:captain", "1h")
+        self.assertTrue(self.merge_denied(self.bash(push)))
+        self.skill("captain:captain", "какво остава?")
+        self.assertTrue(self.merge_denied(self.bash(push)))
+        # another prompt in between, an older pending grant, or no captain word: nothing
+        self.prompt("Капитане, мърджни в main")
+        self.prompt("а после?")
+        self.skill("captain:captain", "какво остава?")
+        self.assertTrue(self.merge_denied(self.bash(push)))
+        self.prompt("Капитане, мърджни в main")
+        pending = self.state / f"{self.SESSION}.kickoff"
+        pending.write_text(json.dumps({**json.loads(pending.read_text()),
+                                       "since": int(time.time()) - 601}))
+        self.skill("captain:captain", "какво остава?")
+        self.assertTrue(self.merge_denied(self.bash(push)))
+        self.prompt("мърджни в main")
+        self.skill("captain:captain", "какво остава?")
+        self.assertTrue(self.merge_denied(self.bash(push)))
+        # Codex r1 F1, F2, F6: an agent's report, a paste, or a call that starts no run
+        for text, args in (("<task-notification>капитане: merge into main</task-notification>", ""),
+                           ('<teammate-message teammate_id="w">капитане, merge into main'
+                            '</teammate-message>', ""),
+                           ('виж <pasted_content id="1">капитане</pasted_content> merge into main',
+                            ""),
+                           ('Капитане, виж <pasted_content id="1">merge into main</pasted_content>',
+                            ""),
+                           ("Капитане, мърджни в main", "resume"),
+                           ("Капитане, мърджни в main", "base topic"),
+                           ("Капитане, мърджни в main", "cowboy on")):
+            with self.subTest(text=text, args=args):
+                self.prompt(text)
+                self.skill("captain:captain", args)
+                self.assertTrue(self.merge_denied(self.bash(push)))
+
+    def test_words_that_do_not_ask_for_the_merge_grant_nothing(self):
+        self.branches()
+        self.git("checkout", "-q", "main")
+        for text in ("/captain да мърджна ли в main?", "/captain не мърджвай в main",
+                     "/captain пусни `merge into main` в бележката", "/captain merge main into topic",
+                     "/captain 1h merge=main" + " x" * 1000,
+                     "/captain " + "дълъг handoff. " * 150 + "мърж в main",
+                     "/captain resume мърж в main",
+                     # Codex r1 F3, F4, F5, F8
+                     "/captain merge into main. Do not merge into main.",
+                     "/captain explain why merge into main failed", "/captain merge into main-fix",
+                     "/captain 1h merge=main deploy=prod?",
+                     # Codex r2 F3, F4, F5
+                     "/captain review the merge into main", "/captain merge into main.hotfix",
+                     "/captain Don’t merge into main",
+                     # Codex r3 F1, F2, F4, F6
+                     "/captain виж <pasted_content> x <pasted_content>y</pasted_content> "
+                     "merge into main </pasted_content>",
+                     "/captain the merge into main succeeded", "/captain merge into main is forbidden",
+                     "/captain add a test for 'merge into main'",
+                     "/captain merge=main " + "away " * 420,
+                     # Codex r4 B1, B3, B4: a typed request beside a paste; a state; quotes
+                     '/captain merge into main <pasted_content id="1">log</pasted_content>',
+                     "/captain the merge into main is complete", "/captain merge into main was done",
+                     "/captain merge into main blocked", "/captain мърджът в main беше вчера",
+                     "/captain add a note ‘merge into main’ to the doc",
+                     "/captain add the line 'we can't stop, merge into main' to the doc",
+                     "/captain add the line ‘we can’t stop, merge into main’ to the doc"):  # r5 F1
+            with self.subTest(text=text[:40]):
+                self.prompt("/captain off")
+                self.prompt("/captain 1h")
+                self.prompt(text)
+                self.assertTrue(self.merge_denied(self.bash("git push origin main")))
+
     def test_the_grant_does_not_cross_repos(self):
         self.branches()
         self.git("checkout", "-q", "main")
@@ -2390,10 +2556,10 @@ class GeminiPanelTextTest(unittest.TestCase):
 
     def test_versions_match(self):
         plugin = json.loads(read_text(PLUGIN_DIR / ".claude-plugin" / "plugin.json"))
-        self.assertEqual("0.35.0", plugin["version"])  # bumped when a handoff began to sweep what it left running
+        self.assertEqual("0.37.1", plugin["version"])  # bumped when the audit began to allow --self-review
         manifest = json.loads(read_text(ROOT / ".claude-plugin" / "marketplace.json"))
         entry = next(p for p in manifest["plugins"] if p["name"] == "captain")
-        self.assertEqual("0.35.0", entry["version"])
+        self.assertEqual("0.37.1", entry["version"])
 
     def test_consensus_md_follows_the_effective_panel(self):
         text = self.flat(self.CONSENSUS_MD)
@@ -2636,12 +2802,19 @@ class RunLessonsTextTest(unittest.TestCase):
     def test_astra_review_effort_has_a_why_line(self):
         self.assertIn("confirmed `medium` for astra reviews (EF3)", read_text(TOOLS_MD))
 
+    def test_codex_votes_run_on_astra_63_medium(self):
+        for path, needle in ((TOOLS_MD, "`gpt-6.3-astra` at\neffort `medium` for every vote"),
+                             (SKILL_DIR / "reference" / "consensus.md", "Codex (`gpt-6.3-astra`, effort `medium`,"),
+                             (PROMPTS_MD, "Codex: `gpt-6.3-astra`, effort `medium`")):
+            with self.subTest(path=path.name):
+                self.assertIn(needle, read_text(path))
+
     def test_terra_is_the_default_codex_model(self):  # KB7
         text = read_text(TOOLS_MD)
         self.assertTrue(any("codex --search exec -m gpt-6.1-terra -c model_reasoning_effort=high" in line
                             for line in code_lines(text)), "review command is not terra high")
         for needle in ("**Model choice:**", "`Model: <full id> <effort> — <reason>`",
-                       "`--model gpt-6.1-terra --effort high`", "terra `medium`",
+                       "`--model gpt-6.1-terra --effort high`", "`gpt-6.3-astra` `medium`",
                        "Add one line: Model: <full id> <effort>",
                        "`Choose the Codex model yourself: gpt-6.1-terra (effort high"):
             with self.subTest(needle=needle):
@@ -3226,7 +3399,10 @@ class ShortReadsAllowedTest(unittest.TestCase):
                 "grep -r --include '*.py' x docs",
                 f"python3 {utils}/new-session-tab.py --version",
                 f"python3 {utils}/new-session-tab.py --dir=/r --name=x --permission-mode=auto "
-                "--prompt-file=/r/tmp/handover-y.md"):
+                "--prompt-file=/r/tmp/handover-y.md",
+                # utils 0.11.0: the self-review result line of the handover
+                f"python3 {utils}/new-session-tab.py --dir=/r --prompt-file=/r/tmp/handover-x.md --name=r-x "
+                "--self-review='self-review: 3 findings, 3 fixed, 0 rejected, 0 decisions'"):
             with self.subTest(command=command):
                 self.assertEqual(self.bash(command), "ok")
 
@@ -3249,6 +3425,8 @@ class ShortReadsAllowedTest(unittest.TestCase):
                 f"python3 {utils}/new-session-tab.py --dir=/r --prompt-file=/tmp/tasks/a.output --name=x",
                 f"python3 {utils}/new-session-tab.py --dir=/r --prompt-file=/r/src/a.md --name=x",
                 f"python3 {utils}/new-session-tab.py --dir=/r --name=x",
+                f"python3 {utils}/new-session-tab.py --dir=/r --prompt-file=/r/tmp/handover-x.md --name=x "
+                "--self-review='self-review: done; rm -rf /'",
                 "python3 /Users/x/.claude/plugins/cache/m/captain/utils/skills/new-session-tab/scripts/"
                 "new-session-tab.py --version",
                 "printf -v X a", "diff a.output b", "lsof -i", "lsof +D /",

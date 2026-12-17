@@ -86,6 +86,10 @@ Scope:
   that part and report it. <only with a listed dev target, R10:> Exception: dev target
   <ID> `<command>` against `<target>`, after the review gate; check the real endpoint, account
   or project first, revert any probe yourself and check the revert (`reference/queue.md`).
+  <only with a kickoff deploy grant, R10:> Exception: deploy stage <stage> with `<command>`
+  at SHA <sha> (reviewed, pushed, tests green), granted by the owner's kickoff („<verbatim
+  words>“); check the real endpoint, account or project first and report the deployed SHA
+  (`reference/queue.md` § Kickoff grants).
 
 House rules:
 - Prefix standard shell commands with `command` (command ls, command grep ...).
@@ -582,8 +586,8 @@ Decide the escalated point, record it (R9), then finish the task.
 
 ## Mini-consensus prompt (R9) - Codex (medium), else Fable, else `captain:worker`
 
-Codex: `gpt-6.1-terra`, effort `medium`; astra only for a research consult. The launcher picks
-the model and reports its `Model:` line (`reference/tools.md`, KB7).
+Codex: `gpt-6.3-astra`, effort `medium` (the owner's choice for votes, 16.12.2026). The launcher
+reports its `Model:` line (`reference/tools.md`, KB7).
 
 ```text
 Second opinion on technical decisions made in <repo>, task <one line>.
@@ -663,7 +667,9 @@ Pass --panel <a,b,c> above to every panel.py call except --check.
 2. Run your one voter:
    python3 '<skill dir>/scripts/panel.py' --task '<dir>/task.md' --input '<dir>/data.md'
    --out '<dir>' --panel <a,b,c> --voters <your voter> <--no-agy when your voter is gemini and agy above is not on>
-   --effort high --deadline <min(600, park - 5 min) in s; 600 with no box> --require items=<N>
+   <--effort <level> only when the owner asked for a Codex effort for this task; else none, so
+   Codex runs at codex.effort of the 3amigos config>
+   --deadline <min(600, park - 5 min) in s; 600 with no box> --require items=<N>
    Gemini only:
    - a status line with note "agy usage limit" goes into the report word for word;
    - missing with backend agy: grep -c 'Eligibility check failed' '<dir>/gemini.log' (the count

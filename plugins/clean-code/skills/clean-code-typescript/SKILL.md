@@ -142,7 +142,9 @@ the file itself: its callback is not measured and owns nothing, so every
 names takes the name of its call and the title, cut at 60 characters:
 `it("adds numbers")`, `it.each("row %s is positive")`,
 `vi.mock("./api")`, `beforeEach()`. A test over 20 lines is a finding
-like any function; a long `describe` is not.
+like any function, unless "Tests are code" in `clean-code` allows it (the
+steps of one flow, or checks on an expensive setup no fixture can share); a
+long `describe` is not.
 
 Two cheap greps that complement the script, from the frontend directory:
 

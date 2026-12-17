@@ -18,6 +18,7 @@ EXPECTED = {
     "3amigos",
     "bg-claude-rc",
     "branch-board",
+    "brainstorming",
     "captain",
     "captain-setup",
     "3amigos-setup",
@@ -27,6 +28,8 @@ EXPECTED = {
     "clean-code-kotlin",
     "clean-code-swift",
     "clean-code-logging",
+    "test-optimize",
+    "e2e-use-cases",
     "memory-defrag",
     "memory-init",
     "new-session-tab",
@@ -34,6 +37,9 @@ EXPECTED = {
     "review-page",
     "self-review",
     "share-artifact",
+    "systematic-debugging",
+    "test-driven-development",
+    "writing-skills",
 }
 
 

@@ -47,8 +47,10 @@ What it checks (R1: DL1 passes, DL2 is agent work, DL4 never):
     remote -v; the merge flow (R1): git merge --no-ff [--no-edit] <branch>, git merge
     --ff-only origin/<branch> (the live guard allows only origin/<default>), git merge
     --abort, git commit --no-edit, and, for the branch of the owner's typed
-    `/captain merge <branch>` in the same repository (until `/captain off`, a new start, a
-    new grant, the model's `captain end` call, or 12 hours), git switch <branch> and git push
+    `/captain merge <branch>` or kickoff grant (PR1: `merge=<branch>`, or a merge into
+    master/main asked in the owner's words) in the same repository (until `/captain off`,
+    a new start, a new grant, the model's `captain end` call, a refusal in the owner's
+    words, or 12 hours), git switch <branch> and git push
     <remote> <branch>; stat; ps; cd; `python3 <skill root>/scripts/agent-context.py` with one
     or more agent ids; the per-user wrapper ~/.claude/captain/notify.sh (written by
     captain-setup) with exactly one argument. An executable given by path is otherwise
@@ -124,7 +126,8 @@ PRINTF_SAFE = re.compile(r"%(%|-?\d*(\.\d+)?[sdb])")
 GLOB_COMMANDS = {"ls", "wc"}  # a glob only names files: these print names or counts (PR6)
 NEW_SESSION_FLAGS = re.compile(  # new-session-tab.py without --fresh-worktree (PR9)
     r"^--((dir|prompt-file|name|name-prefix|reply-to|terminal|wait)=[^\s]+|"
-    r"permission-mode=(default|acceptEdits|plan|auto))$")  # never bypassPermissions
+    r"permission-mode=(default|acceptEdits|plan|auto)|"  # never bypassPermissions
+    r"self-review=self-review: \d+ findings?, \d+ fixed, \d+ rejected, \d+ decisions?)$")
 SED_PRINT = re.compile(  # `sed -n <range>p`: prints lines, no w/e/r command (PR4)
     r"^(\d+|\$|/[^/]*/)(,(\d+|\$|/[^/]*/))?p$")
 GREP_SHORT = re.compile(r"^-[nrlLiEFowvcHhsxI]+$")  # no -R: it follows symlinks (r1 F4)
@@ -1390,7 +1393,140 @@ def first_word(args: str) -> str:
 # `experiment` (also „експеримент“) is no longer an argument, but a start typed with it out of
 # habit still ends the previous run's merge grant.
 START_WORD = re.compile(r"^((\d+h)?(\d+m)?|\d+|away|strict|точно|experiment|експеримент|base=\S+"
+                        r"|merge=\S+|deploy=[A-Za-z0-9_.-]+(,[A-Za-z0-9_.-]+)*"
                         r"|cowboy|каубой|каубойски|tests=(merge|night))$", re.I)
+MERGE_START = re.compile(r"^merge=([A-Za-z0-9][A-Za-z0-9._/-]*)$", re.I)
+
+# The owner's kickoff grants the merge into the default branch (PR1, 2026-12-16). A clause of
+# the prompt (split at . ! ? ; and line ends; quoted text dropped) asks for it when a merge word
+# has, within its next six words, master or main right after `в`/`into` (or the like; one word
+# may stand between). A clause with a negation refuses it instead; a question does neither.
+# Long prompts are handover or kickoff files an agent wrote, not the owner's words: never read.
+KICKOFF_MAX_CHARS = 2000
+KICKOFF_PENDING_SECONDS = 600  # a plain kickoff waits this long for the model's Skill call
+# a single-quoted span may hold an apostrophe between letters ('don't merge into master', r4 B4);
+# ‘…’ is matched before its closing ’ is made straight
+QUOTED = re.compile(r"`[^`]*`|„[^“”]*[“”]|“[^”]*”|‘(?:[^‘’]|(?<=\w)’(?=\w))*’|\"[^\"]*\"|(?<!\w)'(?:[^'\n]|(?<=\w)'(?=\w))+'(?!\w)")
+CLAUSE = re.compile(r"(?:[^.!?;\n]|[.!?;](?=\S))+[.!?;\n]?")  # `main.hotfix` stays one word
+# text the owner did not type: an agent's report (a task notification) or a paste (r1 F1, F2)
+NOT_TYPED = re.compile(r"<(?!/?(?:pasted_content|system-reminder|command-name|command-message"
+                       r"|command-args)\b)[a-z][\w-]*[\s>]", re.I)  # any other tag (r2 F1)
+# a paste, and a reminder Claude Code may add to the record of a typed prompt, are dropped
+PASTED = re.compile(r"<(pasted_content|system-reminder)\b.*?(?:</\1>|$)", re.I | re.S)
+PASTE_TAG = re.compile(r"<pasted_content\b", re.I)
+REMINDER = re.compile(r"<system-reminder\b.*?(?:</system-reminder>|$)", re.I | re.S)
+QUOTE_MARKS = re.compile(r"[`„“”‘\"]")  # a refusal keeps quoted words: „не мърджвай в `main`“
+# a clause that explains, asks or conditions is no order (r1 F4); nor a merge that is only
+# reviewed or checked (r2 F3)
+NOT_NEAR = re.compile(r"^(?:review\w*|check\w*|status|ревю\w*|провер\w*|статус\w*)$", re.I)
+NOT_ORDER = re.compile(r"(?<!\w)(?:why|explain|failed|if|whether|защо|обясни|ако|дали|"
+                       r"провали\w*|грешк\w*|succeeded|успешн\w*|"
+                       r"is|was|complete\w*|done|blocked|беше)(?!\w)", re.I)  # a state, not an order (r4 B3)
+COWBOY_CALL = re.compile(r"^\s*cowboy\s+(on|off|green)(?:\s+(\S+))?\s*$", re.I)  # guard's KB8
+MERGE_WORD = re.compile(r"(?<!\w)(?:merge\w*|м[ъе]рд?ж\w*)", re.I)
+DEFAULT_WORD = re.compile(r"^(?:(master|мастър\w*|мастер\w*)|(main|мейн\w*))$", re.I)
+INTO_WORDS = {"в", "във", "към", "into", "to", "onto"}  # not на / in: "merge in main" pulls it
+NEGATION = re.compile(r"(?<!\w)(?:не|недей|без|нито|забран\w*|never|not|no|don't|dont|without"
+                      r"|forbidden|prohibited)(?!\w)", re.I)
+CAPTAIN_WORD = re.compile(r"(?<!\w)(?:captain|капитан\w*)", re.I)
+
+
+def _merge_target(clause: str) -> str | None:
+    """`master` or `main` when the clause names a merge into it, else None."""
+    for found in MERGE_WORD.finditer(clause):
+        if any(NOT_NEAR.match(w) for w in re.findall(r"\w+", clause[:found.start()])[-3:]):
+            continue
+        target = _default_branch_into(clause[found.end():])
+        if target:
+            return target
+    return None
+
+
+def _default_branch_into(rest: str) -> str | None:
+    """`master` or `main` when it follows `в`/`into` (one word may stand between) within the
+    next six words after a merge word."""
+    words = [w.strip(",:;.!?'()") for w in rest.split()][:6]
+    for i, word in enumerate(words):
+        target = DEFAULT_WORD.match(word)
+        if target and INTO_WORDS & {w.lower() for w in words[max(0, i - 2):i]}:
+            return "master" if target.group(1) else "main"
+    return None
+
+
+def _clauses(text: str, refusal: bool = False) -> list[tuple[str, bool]]:
+    """(clause, negated) for each statement of a short typed prompt; questions are left out. A
+    prompt with a paste grants nothing (r4 B1). A refusal reads the whole text, pastes and long
+    prompts too (r4 B7): ending a grant by mistake only costs a new `/captain merge`."""
+    clauses = _refusal_clauses(text) if refusal else _request_clauses(text)
+    return [(clause, bool(NEGATION.search(clause))) for clause in clauses]
+
+
+def _request_clauses(text: str) -> list[str]:
+    """The statements of a short typed prompt without a paste or a tag that may ask for the merge:
+    no question, and no explanation or state unless negated (a refusal explains itself, r2 F5)."""
+    if len(text) > KICKOFF_MAX_CHARS or NOT_TYPED.search(text) or PASTE_TAG.search(text):
+        return []
+    return [c for c in CLAUSE.findall(clean_text(text)) if not c.rstrip().endswith("?")
+            and (NEGATION.search(c) or not NOT_ORDER.search(c))]
+
+
+def _refusal_clauses(text: str) -> list[str]:
+    """Every clause of the whole prompt, questions and quoted words kept („don't merge yet,
+    okay?“, r5 F2); a reminder in the transcript record is not in the guard's prompt: dropped."""
+    return CLAUSE.findall(QUOTE_MARKS.sub(" ", REMINDER.sub(" ", text).replace("\u2019", "'")))
+
+
+def clean_text(text: str) -> str:
+    """The owner's own words of a prompt: pastes, reminders and quotes dropped, apostrophes made
+    straight (r2 F2, F5)."""
+    text = QUOTED.sub(" ", PASTED.sub(" ", text))  # ‘…’ while its closing ’ is still curly
+    return QUOTED.sub(" ", text.replace("\u2019", "'"))
+
+
+def merge_request(text: str) -> str | None:
+    """`master` or `main` when the owner's words ask for the merge into it, else None."""
+    if merge_refusal(text):  # a refusal anywhere in the prompt wins (r1 F3)
+        return None
+    for clause, negated in _clauses(text):
+        target = None if negated else _merge_target(clause)
+        if target:
+            return target
+    return None
+
+
+def merge_refusal(text: str) -> bool:
+    """The owner's words refuse a merge („не мърджвай в master“, „Не мърджвай.“, „don't merge
+    the branch yet“): any negated clause with a merge word (r4 B5). The live grant ends, a kickoff
+    one or a typed `/captain merge` one, and the run goes on."""
+    return any(negated and MERGE_WORD.search(clause)
+               for clause, negated in _clauses(text, refusal=True))
+
+
+def kickoff_grant(args: str) -> str | None:
+    """The branch the merge grant opens for a typed `/captain <args>`: the start word
+    `merge=<branch>`, or a merge request in the free text of a kickoff („merge into master
+    please“ too). `merge <branch>` (next_grant), resume, off, base and end grant nothing here."""
+    words = args.split()
+    if len(args) > KICKOFF_MAX_CHARS:  # r3 F6
+        return None
+    if starts_run(args):
+        return _start_word_branch(words)
+    if first_word(args) == "merge" and len(words) == 2 or \
+            first_word(args) in NOT_A_START - {"merge"}:
+        return None
+    return merge_request(args)
+
+
+def _start_word_branch(words: list[str]) -> str | None:
+    """The branch of a valid `merge=<branch>` start word, else None."""
+    branches = [m.group(1) for m in map(MERGE_START.match, words) if m]
+    return next((b for b in branches if ".." not in b and not b.endswith((".", "/", ".lock"))), None)
+
+
+def plain_kickoff(text: str) -> str | None:
+    """A plain typed prompt (no `/captain`) that names the captain and asks for the merge: the
+    branch of a pending grant, which only the model's next captain Skill call turns into one."""
+    return merge_request(text) if CAPTAIN_WORD.search(clean_text(text)) else None
 
 
 def starts_run(args: str) -> bool:
@@ -1410,14 +1546,22 @@ def ends_grant(args: str, typed: bool = True) -> bool:
     return word in {"end", "off"} or (typed and word == "merge") or starts_run(args)
 
 
-def owner_captain_args(entry: dict) -> str | None:
-    """The arguments of a `/captain ...` the owner typed in this user record, else None."""
+def owner_text(entry: dict) -> str | None:
+    """The text the owner typed in this user record; None for a tool result or a meta record."""
     message = entry.get("message")
     content = message.get("content") if isinstance(message, dict) else None
     if isinstance(content, list):
-        content = "".join(b.get("text", "") for b in content
-                          if isinstance(b, dict) and b.get("type") == "text")
-    if not isinstance(content, str):
+        content = "".join(b["text"] for b in content if isinstance(b, dict)
+                          and b.get("type") == "text" and isinstance(b.get("text"), str))
+    if not isinstance(content, str) or not content.strip() or entry.get("isMeta") is True:
+        return None
+    return content
+
+
+def owner_captain_args(entry: dict) -> str | None:
+    """The arguments of a `/captain ...` the owner typed in this user record, else None."""
+    content = owner_text(entry)
+    if content is None:
         return None
     match = COMMAND_TAGS.match(content) or OWNER_SLASH.match(content)
     return match.group(1) if match else None
@@ -1441,6 +1585,45 @@ def next_grant(grant: tuple | None, args: str, repo: str | None, timestamp,
     if typed and len(words) == 2 and words[0] == "merge" and repo and since is not None:
         return words[1], repo, since
     return None
+
+
+def kickoff_step(grant: tuple | None, args: str | None, text: str, repo: str | None,
+                 timestamp) -> tuple[tuple | None, tuple | None]:
+    """(grant, pending) after a prompt the owner typed, the same steps hooks/guard.py takes
+    live (PR1): a `/captain <args>` updates it (next_grant), a refusal in words then ends it,
+    and the kickoff words of a `/captain` prompt may open one; a plain prompt that names the
+    captain and asks for the merge leaves a pending grant for the model's next captain Skill
+    call."""
+    since = epoch(timestamp)
+    if args is not None:
+        grant = next_grant(grant, args, repo, timestamp)
+    if merge_refusal(text if args is None else args):  # after the `/captain` steps, as in the
+        # guard; a slash command's own args, not its transcript envelope (r2 F6)
+        grant = None
+    if args is not None:
+        branch = kickoff_grant(args)
+        if branch and repo and since is not None:
+            grant = (branch, repo, since)
+        return grant, None
+    branch = plain_kickoff(text)
+    return grant, ((branch, repo, since) if branch and repo and since is not None else None)
+
+
+def promoted(grant: tuple | None, pending: tuple | None, args: str, repo: str | None,
+             timestamp) -> tuple | None:
+    """The grant after the model's captain Skill call: a pending kickoff of the same repository,
+    at most KICKOFF_PENDING_SECONDS old, becomes the grant with the owner's prompt time."""
+    now = epoch(timestamp)
+    if pending is None or wants_end(args) or now is None or pending[1] != repo \
+            or now - pending[2] > KICKOFF_PENDING_SECONDS:
+        return grant
+    return pending
+
+
+def wants_end(args: str) -> bool:
+    """Only a start or free text takes a pending kickoff: off, end, resume, base, merge and a
+    cowboy call never do (r1 F6, F7)."""
+    return first_word(args) in NOT_A_START or bool(COWBOY_CALL.match(args))
 
 
 def active_grant(grant: tuple | None, repo: str | None, timestamp) -> str | None:
@@ -1505,6 +1688,7 @@ def audit(lines, repo: Path | None, skill_root: Path):
     stats = {"json": 0, "malformed": 0, "records": 0, "calls": 0}
     rows = []
     grant = None  # (branch, repo, since) of the owner's last `/captain merge <branch>`
+    pending = None  # (branch, repo, since) of a plain kickoff that asked for the merge (PR1)
     resumed = typed_grant = False  # an R21 successor may hold a carried grant
     for raw in lines:
         if not raw.strip():
@@ -1522,12 +1706,17 @@ def audit(lines, repo: Path | None, skill_root: Path):
             continue
         stats["records"] += 1
         if kind == "user" and entry.get("isSidechain") is not True:
-            args = owner_captain_args(entry)
+            args, text = owner_captain_args(entry), owner_text(entry)
             resumed = resumed or (args is not None and first_word(args) == "resume")
             resumed = resumed and not (args is not None and ends_grant(args))  # AU1 F3
+            # a refusal ends a carried grant as well (r3 F5)
+            resumed = resumed and not (text is not None and merge_refusal(
+                text if args is None else args))
             typed_grant = typed_grant or (args is not None and first_word(args) == "merge")
-            grant = grant if args is None else next_grant(grant, args, record_repo(entry, repo),
-                                                          entry.get("timestamp"))
+            if text is not None:  # a tool result keeps the pending kickoff (PR1)
+                grant, pending = kickoff_step(grant, args, text, record_repo(entry, repo),
+                                              entry.get("timestamp"))
+                typed_grant = typed_grant or (args is not None and grant is not None)
         if kind != "assistant" or entry.get("isSidechain") is True:
             continue
         message = entry.get("message")
@@ -1556,6 +1745,9 @@ def audit(lines, repo: Path | None, skill_root: Path):
                     args = tool_input.get("args")
                     args = args if isinstance(args, str) else ""
                     grant = next_grant(grant, args, None, timestamp, typed=False)
+                    grant = promoted(grant, pending, args, record_repo(entry, repo), timestamp)
+                    typed_grant = typed_grant or (pending is not None and grant == pending)
+                    pending = None
                     resumed = resumed and not ends_grant(args, typed=False)  # AU1 F3
                 if result == VIOLATION and resumed and not typed_grant \
                         and carried_grant_call(name, tool_input, root, skill_root, cwd):

@@ -1,7 +1,7 @@
 ---
 name: captain
-description: Use when the owner starts a solo coding run in which this session coordinates background agents, with a time box only when the owner names one, e.g. "/captain", "/captain away", "/captain 1h away". Only when the owner names this skill (captain, or the Captain by name); never start a run on your own. Not for production, devops or external writes beyond listed dev targets, and not for several interactive sessions working in parallel.
-argument-hint: "[<timebox>] [away] [strict] [cowboy] [base=<branch>] | off | merge <branch> | base <branch>"
+description: Use when the owner starts a solo coding run in which this session coordinates background agents, with a time box only when the owner names one, e.g. "/captain", "/captain away", "/captain 1h away". Only when the owner names this skill (captain, or the Captain by name); never start a run on your own. Not for production, devops or external writes beyond listed dev targets and the merge and deploys the owner's kickoff asks for, and not for several interactive sessions working in parallel.
+argument-hint: "[<timebox>] [away] [strict] [cowboy] [base=<branch>] [merge=<branch>] [deploy=<stages>] | off | merge <branch> | base <branch>"
 ---
 
 # captain - one coordinating session, background agents, a time box only on request
@@ -22,14 +22,16 @@ alone ends captain mode (R1); call the skill with `off` only when the owner says
 `/captain resume [handoff=<path> from=<name> name=<name>]` continues a run from its handoff
 (R21). Typed by the owner: `/captain merge <branch>` grants the R10 merge flow
 (`reference/queue.md`; no run starts; `end`, R17, ends it), and `/captain base <branch>` (or
-`base=<branch>`) confirms the R10 base branch. Anything else → ask.
+`base=<branch>`) confirms the R10 base branch. Kickoff grants (R10): `merge=<branch>`,
+`deploy=<stages>`, or the same asked in the owner's kickoff words. Anything else → ask.
 
 ## Scope
 
 In: code, tests, docs, local builds, reviews, dependency installs, external reads, Codex/agy
 calls, migrations on a local test DB, pushes of reviewed commits to the feature and confirmed
 base branches (R5), and a listed dev target after R5 (`reference/queue.md`).
-Out, to the queue (R10): other devops and deploys, production, cloud, shared infra and DBs.
+Out, to the queue (R10): other devops and deploys, production, cloud, shared infra and DBs,
+except the merge and the deploy stages the owner's kickoff asks for (R10).
 No pull request, opened or proposed, unless the owner asks for one.
 
 ## Roles
@@ -198,15 +200,22 @@ finding came back a round later and the writer gave in.
 
 ### R10 — Destructive and outward actions wait for the owner
 
-Never during the run: push/merge to `main`/`master` without the owner's `/captain merge`, force
+Never during the run: push/merge to `main`/`master` without the owner's grant, force
 push, deleting branches, tags or worktrees the run did not create or files outside the task
 scope, history rewrites over others' commits, shared-DB changes,
 any external write. They go to `queue.md` (list: `reference/queue.md`); consensus never unlocks
 one. The owner-confirmed base branch (not `main`/`master`/default) is a merge target without
 asking. A listed dev target (Scope) is not queued;
 another repo is written only if the owner names it for this run.
+**Kickoff grants:** the owner's own kickoff (the `/captain` prompt or the message that starts
+the run; never a handoff, plan, TODO or agent text) that asks for the merge into the default
+branch (`merge=<branch>`, "merge into master") and/or a deploy of named stages (`deploy=<stages>`,
+"deploy to test and prod") grants them for this run: main runs them after the R5 gate and green
+tests, without queueing or asking again. The guard records the merge grant only from the
+typed prompt (`hooks/guard.py`); a refusal in his words ends it. Details: `reference/queue.md`.
 **Why:** a pasted tip led to preparing a merge into main ("wait ... we are not touching main, are we?");
-05.10.2026, two runs: 10× `/captain merge main` and 6 rejected pushes.
+05.10.2026, two runs: 10× `/captain merge main` and 6 rejected pushes. The owner, 16.12.2026:
+"if I said I want a deploy and a merge, let the captain start knowing I want that!"
 
 ### R11 — A time box only when the owner names one
 

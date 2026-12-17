@@ -1,7 +1,7 @@
 {
   "name": "clean-code",
-  "description": "Clean Code / Clean Architecture rules and source measurement for Python, TypeScript, JavaScript, inline HTML scripts, Kotlin, Swift, Java and bash, logging guidance, and a separate architecture-fundamentals skill for system decisions: business drivers, data ownership, runtime coupling, contextual style trade-offs, risks, ADRs and fitness functions.",
-  "version": "0.10.0",
+  "description": "Clean Code / Clean Architecture rules and source measurement for Python, TypeScript, JavaScript, inline HTML scripts, Kotlin, Swift, Java and bash, logging guidance, and a separate architecture-fundamentals skill for system decisions: business drivers, data ownership, runtime coupling, contextual style trade-offs, risks, ADRs and fitness functions; test-optimize, which makes test suites faster and leaner with proof that no check is lost; and e2e-use-cases, which keeps the use cases in docs/testing and runs e2e for each on the test environment and production, cleaned up after.",
+  "version": "0.11.0",
   "license": "MIT",
   "author": {
     "name": "Ivan Dachev",

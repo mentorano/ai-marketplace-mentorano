@@ -204,8 +204,8 @@ The verdicts map to the rules below:
 
 | Verdict | Meaning | Rule |
 |---|---|---|
-| `new-over` | a function or file the task created is over a threshold | blocks: split it |
-| `crossed` | a touched function crossed a threshold it was under, or a file crossed 500 lines | blocks: split it |
+| `new-over` | a function or file the task created is over a threshold | blocks: split it; a test that "Tests are code" exempts passes the lines threshold with one sentence in the report |
+| `crossed` | a touched function crossed a threshold it was under, or a file crossed 500 lines | blocks: split it; the same exemption for such a test's lines |
 | `suppressions-up` | a file has more suppressions than before | each new one has its reason on the line, or it goes |
 | `grew` | over before and after, and a measure that is over went up; for a file, over 500 lines and longer | one sentence in the report saying why, and what the split would be |
 | `fixed` | was over, now under every threshold | report it |
@@ -214,7 +214,9 @@ The verdicts map to the rules below:
 | `unparsed_scripts` | an inline script of an `.html` file, or a region of a Kotlin, Swift, Java or shell file, did not parse, so its functions were not measured | name each one in the report and say why; a syntax error is fixed and measured again, a page template or code the grammar does not know is reported as not measurable |
 
 - No function the task touched crosses a threshold it did not cross before.
-- A function the task created is under every threshold.
+- A function the task created is under every threshold. A test that
+  "Tests are code" exempts, new or touched, may pass the lines threshold
+  only, with one sentence in the report that names it and its kind.
 - A function the task touched that was already over a threshold either
   comes under it or is left with one sentence in the report saying why not.
 - A file the task touched that was already over 500 lines does not grow,
@@ -341,7 +343,18 @@ by the project, not a rule added to this skill.
 - **Dead code is deleted.** Not commented out, not kept "in case".
 - **Tests are code.** Same rules: one behaviour per test, not one
   assertion, a name that reads as a sentence, no logic in the test that
-  needs its own test.
+  needs its own test. A setup runs once for the checks that share it and
+  do not influence each other: one behaviour's asserts in one test;
+  different behaviours on a setup no test changes in a read-only fixture
+  built once, with short tests; the same check with other data in a table
+  (`it.each`, `parametrize`). Two kinds of test are exempt from one
+  behaviour per test and from the 20-line threshold, from nothing else:
+  the steps of one flow where each builds on the last, and independent
+  checks on an expensive setup they write to, so no read-only fixture can
+  share it (running servers, a seeded environment), where no check writes
+  what another reads. Each check is a named step with a soft assert, and
+  the test's name carries its use case IDs.
+  `test-optimize` is the skill for a whole pass over a suite.
 
 ## Reading the numbers
 

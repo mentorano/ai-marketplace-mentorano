@@ -58,6 +58,31 @@ def write_json(path: Path, obj) -> Path:
     return path
 
 
+class TallyStdoutTest(unittest.TestCase):
+    def test_stdout_redirected_into_tally_json_is_refused_and_the_shell_file_stays_empty(self):
+        tmp = Path(tempfile.mkdtemp())
+        answer = tmp / "codex.json"
+        answer.write_text(json.dumps({"items": [{"id": 1, "verdict": "A"}]}))
+        target = tmp / "tally.json"
+        with open(target, "w") as out:  # what `tally.py ... > tally.json` does
+            p = subprocess.run([sys.executable, str(TALLY), "--list", "items", "--id", "id",
+                                "--fields", "verdict", str(answer)], stdout=out, stderr=subprocess.PIPE, text=True)
+        self.assertEqual(p.returncode, 2, p.stderr)
+        self.assertIn("save stdout as tally.out", p.stderr)
+        self.assertEqual(target.read_text(), "")
+
+    def test_stdout_to_tally_out_writes_both_outputs(self):
+        tmp = Path(tempfile.mkdtemp())
+        answer = tmp / "codex.json"
+        answer.write_text(json.dumps({"items": [{"id": 1, "verdict": "A"}]}))
+        with open(tmp / "tally.out", "w") as out:
+            p = subprocess.run([sys.executable, str(TALLY), "--list", "items", "--id", "id",
+                                "--fields", "verdict", str(answer)], stdout=out, stderr=subprocess.PIPE, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads((tmp / "tally.out").read_text())["items"], 1)
+        self.assertEqual(json.loads((tmp / "tally.json").read_text())[0]["kind"], "insufficient")
+
+
 class TallyTest(unittest.TestCase):
     def tally(self, answers: dict, *extra, fields="verdict", expect_ok=True):
         """Run tally.py on one file per voter; return (summary, rows), or the process when expect_ok is False.
@@ -403,7 +428,7 @@ class PanelTest(unittest.TestCase):
         with mock.patch.object(panel, "find_bin", return_value="/bin/true"), \
                 mock.patch.object(panel.subprocess, "Popen", return_value=Proc()), \
                 mock.patch.object(panel.os, "killpg", side_effect=ProcessLookupError) as killpg:
-            obj, why = panel.run_once("codex", str(prompt), str(out), 1, "medium")
+            obj, why = panel.run_once("codex", str(prompt), str(out), 1, {"model": "gpt-test", "effort": "medium"})
         killpg.assert_called_once()
         self.assertEqual((obj, why), (None, "deadline"))
 
@@ -477,13 +502,33 @@ class SkillTextTest(unittest.TestCase):
             with self.subTest(needle=needle):
                 self.assertIn(needle, text)
 
-    def test_version_is_0_7_0_in_both_manifests(self):
+    def test_voters_run_at_the_config_model_and_effort(self):  # 0.8.0
+        text = self.SKILL_MD.read_text(encoding="utf-8")
+        for needle in ('`model: "opus"` and `effort` = `opus.effort`', '`model: "fable"` and `effort` =',
+                       "`fable.effort`, with the same task", "Codex runs `codex.model` at `codex.effort`",
+                       "Pass `--effort <level>` only when the owner", "captain passes no `--effort`",
+                       "no `setup_defaults` key"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, text)
+        setup = (SCRIPTS.parents[1] / "3amigos-setup" / "SKILL.md").read_text()
+        for needle in ("**Models only.**", '7. "Models and efforts of the voters?"',
+                       "Never write `setup_defaults` yourself", "project config is never filled"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, setup)
+
+    def test_defaults_version_equals_the_plugin_version(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import amigos_config
         plugin = json.loads((SCRIPTS.parents[2] / ".claude-plugin" / "plugin.json").read_text())
-        self.assertEqual(plugin["version"], "0.7.0")
+        self.assertEqual(amigos_config.DEFAULTS_VERSION, plugin["version"])
+
+    def test_version_is_0_9_0_in_both_manifests(self):
+        plugin = json.loads((SCRIPTS.parents[2] / ".claude-plugin" / "plugin.json").read_text())
+        self.assertEqual(plugin["version"], "0.9.0")
         self.assertIn("gemini", plugin["keywords"])
         market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
         entry = next(p for p in market["plugins"] if p["name"] == "3amigos")
-        self.assertEqual(entry["version"], "0.7.0")
+        self.assertEqual(entry["version"], "0.9.0")
         self.assertEqual(entry["description"], plugin["description"])
 
     def test_setup_runs_the_project_scan_script_not_a_shell_search(self):

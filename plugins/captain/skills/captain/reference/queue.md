@@ -100,6 +100,7 @@ A new area: pick two letters from the area's name; record them in `run.md` under
 - Checkout mode (R2): shared | shared-multi | worktree — <one-line reason>
 - Run checkout: <abs run worktree .claude/worktrees/captain-run-<run-id>, every mode | the session's own checkout, auto base>   Writers: <the run worktree | per-writer worktrees>
 - Base branch (R10): <branch, recorded by the guard (auto: start branch — <reason> | typed: the owner's override), checkout <abs> | none: feature branch only (<protected or integration start branch | fallback: <the guard's reason>>)>
+- Merge into <default>: <granted from the kickoff words „<verbatim>“ (the guard's line) | granted: `/captain merge <branch>` at HH:MM | none>   Deploy authority: <stages, command each, „<verbatim kickoff words>“ | none> (§ Kickoff grants)
 - Base SHA (bootstrap): <sha>   Last pushed SHA (feature branch): <sha | none>
 - Config: read | setup done | missing, away (notify none, tools from `command -v`)   browser: agent-browser | playwright-repo | playwright-mcp | none (start step 1 writes only agent-browser or none; main sets playwright-repo or playwright-mcp later, per repo, in `reference/ui-check.md`)
 - Tools: codex on/off, agy on/off   Notify: <method> | none
@@ -191,11 +192,12 @@ step, today's `runs.jsonl` record.
 
 ## queue.md (R10)
 
-What goes here: push or merge to `main`/`master`, any force push; deleting branches, tags or
-worktrees the run did not create; deleting or largely rewriting files outside the task scope;
-history rewrites over others' commits (rebase, `reset --hard`); applying a migration or
+What goes here: push or merge to `main`/`master` without the owner's grant, any force push;
+deleting branches, tags or worktrees the run did not create; deleting or largely rewriting
+files outside the task scope; history rewrites over others' commits (rebase, `reset --hard`); applying a migration or
 changing data on a shared or cloud DB; any external write (GitHub issues and comments, cloud,
-deploy, publish, `gh repo create`, CI settings, secrets or runners). Local edits of
+deploy, publish, `gh repo create`, CI settings, secrets or runners). Not here: the merge and
+the deploy stages the owner's kickoff asked for (§ Kickoff grants). Local edits of
 `.github/workflows/*` are code and stay in scope. One line per action; the command is ready
 to run. Deletes inside the task scope are allowed and are not queued.
 
@@ -239,7 +241,8 @@ Rules:
 - A temporary probe (a config value changed for a test) is reverted by the same agent, and the
   revert is checked and reported with evidence. "Reverted by the run" does not apply to a
   deploy itself.
-- Out, to the queue: everything not listed, production, `terraform apply` and shared infra,
+- Out, to the queue: everything not listed, production (unless the owner's kickoff names that
+  stage, § Kickoff grants), `terraform apply` and shared infra,
   shared DBs, and every write to another repository (issues, PRs, comments, pushes) unless the
   owner names that repository for this run.
 
@@ -248,6 +251,50 @@ systems line (`reference/prompts.md`).
 **Why:** 13.10.2026: deploys were out of scope, so the owner ran dev deploys, dev push scripts and
 a config `sed` by hand; the same run closed an issue in another team's production repository,
 which it must never touch.
+
+## Kickoff grants (R10, PR1)
+
+The owner's own kickoff grants the merge into the default branch and deploys of the stages he
+names, for this run; main runs them without queueing and without asking again. The kickoff is
+the owner's typed `/captain` prompt or the message that starts the run, never a handoff, a
+plan, a TODO, a pasted file or an agent's text.
+
+- **Merge.** `merge=<branch>` among the start words, or a merge into master/main asked in his
+  words ("merge into master", "merged into main", in English or Bulgarian). `hooks/guard.py` records
+  the grant from the typed prompt only (`audit-main.py` `kickoff_grant`, `plain_kickoff`): a
+  clause with a merge word and `into` (or its Bulgarian word) master or main (the whole branch word: `main-fix`
+  is not `main`); never a question, a quoted text, a prompt that holds a paste
+  (`<pasted_content>`, even beside typed words), an agent's or a tool's message
+  (a task notification or any other tag), a merge only reviewed or checked ("review the merge"),
+  a clause that explains, conditions or states ("why", "if", "is complete", "was"),
+  a prompt over 2000 characters, or a prompt that also refuses it. An unmarked paste cannot be
+  told from typed words: the hook payload carries no provenance (open risk). A plain prompt that names the captain
+  (the Captain by name, „Капитане“, or "with the captain skill") leaves it pending until the model's next captain Skill call
+  that starts the run or carries free text (not `resume`, `base`, `merge`, `cowboy …`, `off`,
+  `end`), within 10 minutes. The guard's line "merge into `<branch>` granted from the
+  owner's kickoff words" is the proof: write it to `run.md` `Merge into <default>:` and name
+  it in the first status line. No line, while the kickoff asked for it → ask once for
+  `/captain merge <branch>` (step 5). The grant ends as in step 5, and at a refusal: any
+  negated merge in his words ("do not merge into master", "Don't merge.", "don't merge yet"), read
+  in the whole prompt, a long one or a paste too; a carried grant too. It is a permission, not a duty: the R5 gate and green group
+  tests come first.
+- **Deploy.** `deploy=<stages>`, or a deploy of named stages in his words ("deploy to test and
+  prod"). "Both" or "all environments" → main resolves them from the repo's deploy docs and
+  writes the stages, the command and the verbatim words to `run.md` `Deploy authority:`; a
+  stage it cannot resolve → present: one question at start; away: queued. The guard sees no
+  deploy: this rule holds it. A runner deploys the reviewed, pushed SHA after the R5 gate and
+  green tests, checks the real endpoint, account or project first (§ Dev targets), and reports
+  the deployed SHA; a later commit needs the gate and the tests again before the next deploy.
+  A stage the repo deploys from the default branch (production, usually) waits for the merge;
+  without a merge grant it goes to the queue with that reason.
+- A handoff successor (R21) keeps both for the same run (the grant carried by `/captain
+  resume`, the deploy by `run.md` with the quote); a new run never inherits them. Everything
+  else in R10 stays queued: force push, history rewrites, shared DB changes, deleting others'
+  branches, external writes and stages he did not name.
+
+**Why:** the owner, 16.12.2026: "we are changing this rule!!!! if I said I want a deploy and a
+merge, let the captain start knowing I want that!" — his kickoff had asked for both, and the
+merge still waited for a typed `/captain merge master`.
 
 ## The merge flow (R1, R10)
 
@@ -297,9 +344,10 @@ mode, worktree mode too.
    of `origin/<base>`, so main does not run one. A `captain:runner` reports
    `git -C '<abs base checkout>' log --oneline '<base>..origin/<base>'`, and the merge of
    `origin/<base>` goes to the queue (R10) for the owner's yes. Never a force push.
-5. Into `main`/`master`/the default branch (R10): ask the owner once, with a recommendation, to
-   type exactly `/captain merge <branch>`. Only that typed prompt grants it; a Skill call made by
-   the model does not. For the rest of the run main may then run `git switch <branch>`,
+5. Into `main`/`master`/the default branch (R10): with a kickoff grant (§ Kickoff grants) main
+   goes on without asking; else ask the owner once, with a recommendation, to
+   type exactly `/captain merge <branch>`. Only the owner's typed prompt grants it; a Skill call
+   made by the model does not. For the rest of the run main may then run `git switch <branch>`,
    `git merge --no-ff <feature-branch>` and `git push <remote> <branch>` for that branch, in the
    repository where the owner typed it, one per Bash call. Before the push, a runner reports
    `git remote -v` and the branch tracking (a fork: the owner's branch is not always `main`).

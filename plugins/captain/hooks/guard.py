@@ -24,7 +24,12 @@ progress; `switch` and `push` only for the branch the owner named in a typed
 `/captain merge <branch>`. The grant is bound to the repository (git common dir), the branch
 and the run, and ends at `/captain off`, a new `/captain` start or a new `/captain merge`
 (audit-main.py `ends_grant` is the one place for these signals). The grant comes only from
-UserPromptSubmit: a Skill call made by the model never records it; the base is never
+the owner's typed prompt (UserPromptSubmit): `/captain merge <branch>`, or the kickoff (PR1,
+audit-main.py `kickoff_grant`, `plain_kickoff`): the start word `merge=<branch>`, or a merge
+into master/main asked in the words of a `/captain` prompt, or of a plain prompt that names the
+captain; the last is pending until the model's next captain Skill call, within 10 minutes. A
+refusal in the owner's words (`merge_refusal`) ends the grant. A Skill call made by the model
+never records a grant of its own; the base is never
 main/master/the origin default. The source of a merge is a local branch, or the remote-tracking
 `origin/<default>` (`--no-ff --no-edit` or `--ff-only` into a `captain/*` or base HEAD,
 `--ff-only` only into a granted HEAD).
@@ -83,7 +88,8 @@ REASON = ("This is agent work (R1, DL2): delegate it to a captain:runner or the 
           "Blocked: {detail}")
 MERGE_REASON = ("Captain merge flow (R1, R10): {detail}. The allowed forms are in "
                 "reference/tools.md, one per Bash call. Merge or push into main, master or the "
-                "default branch only after the owner types `/captain merge <branch>`; ask the "
+                "default branch only after the owner types `/captain merge <branch>` (or his "
+                "typed kickoff asked for it, PR1, and this guard said so); ask the "
                 "owner once, with that exact text. The grant holds for this run, in this "
                 "repository and for that branch only, and ends at {ends}. Never rewrite the "
                 "command around this.")
@@ -95,6 +101,7 @@ FORM_REASON = ("Captain merge flow (R1, R10): {detail}. This is the command form
                "(captain/* or the run's base). Fix the form and retry once. Never rewrite the "
                "command around this.")
 MERGE_ARGS = re.compile(r"^\s*merge\s+(\S+)\s*$")
+MERGE_HINT = re.compile(r"merge|м[ъе]рд?ж", re.I)  # a prompt that may grant or refuse (PR1)
 BASE_ARGS = re.compile(r"^\s*base\s+(\S+)\s*$")
 BASE_START = re.compile(r"(?:^|\s)base=(\S+)(?=\s|$)")
 BRANCH_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
@@ -120,14 +127,86 @@ def set_grant(session: str, args: str, cwd: str) -> None:
     """`/captain merge <branch>` typed by the owner in a repository: main may switch to, merge
     into and push that branch of that repository for the rest of the run (MG1)."""
     match = MERGE_ARGS.match(args)
-    if not match or not cwd or not os.path.isabs(cwd):
-        return
+    if match:
+        write_grant(session, match.group(1), cwd)
+
+
+def write_grant(session: str, branch: str, cwd: str, since: int | None = None) -> bool:
+    """Record the grant for `branch` in the repository of `cwd`, bound to the current run;
+    `since` is when the owner typed it (a pending kickoff keeps its prompt time)."""
+    if not cwd or not os.path.isabs(cwd):
+        return False
     identity, run = repo_identity(cwd), current_run(session)
     if identity is None or run is None:
-        return
-    grant_file(session).write_text(json.dumps({"branch": match.group(1), "common_dir": identity[1],
-                                               "run": run, "since": int(time.time())}) + "\n",
+        return False
+    grant_file(session).write_text(json.dumps({"branch": branch, "common_dir": identity[1],
+                                               "run": run,
+                                               "since": since or int(time.time())}) + "\n",
                                    encoding="utf-8")
+    return True
+
+
+def kickoff_file(session: str) -> Path:
+    return state_dir() / f"{session}.kickoff"
+
+
+def kickoff_prompt(session: str, prompt: str, cwd: str, audit) -> str | None:
+    """PR1: the owner's typed words grant the merge into master or main. A refusal in words ends
+    a live grant. A `/captain` prompt grants at once (the start word `merge=<branch>` or a merge
+    request in its free text); a plain prompt that names the captain leaves a pending grant
+    for the model's next captain Skill call. Every prompt replaces the pending one. Returns a
+    line for the model when a grant is recorded."""
+    kickoff_file(session).unlink(missing_ok=True)
+    match = SLASH.match(prompt)
+    if audit.merge_refusal(match.group(1) if match else prompt):  # the args alone, as audit-main
+        end_grant(session)  # reads a slash command (r4 B6)
+    if match:
+        branch = None if wants_off(match.group(1)) else audit.kickoff_grant(match.group(1))
+        if branch and write_grant(session, branch, cwd):
+            return kickoff_note(branch)
+        return None
+    branch = audit.plain_kickoff(prompt)
+    if branch:
+        write_pending_kickoff(session, branch, cwd)
+    return None
+
+
+def write_pending_kickoff(session: str, branch: str, cwd: str) -> None:
+    """Records a plain kickoff's grant for the model's next captain Skill call (PR1)."""
+    identity = repo_identity(cwd) if cwd and os.path.isabs(cwd) else None
+    if identity is None:
+        return
+    state_dir().mkdir(parents=True, exist_ok=True)
+    kickoff_file(session).write_text(json.dumps({"branch": branch, "common_dir": identity[1],
+                                                 "since": int(time.time())}) + "\n", encoding="utf-8")
+
+
+def promote_kickoff(session: str, args: str, cwd: str, audit) -> str | None:
+    """The model's captain Skill call after a plain kickoff (PR1): the pending grant of the
+    same repository, at most KICKOFF_PENDING_SECONDS old, becomes the run's grant, once."""
+    path = kickoff_file(session)
+    try:
+        pending = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    path.unlink(missing_ok=True)
+    if not isinstance(pending, dict) or not isinstance(pending.get("branch"), str) \
+            or not isinstance(pending.get("since"), int) or audit.wants_end(args) \
+            or time.time() - pending["since"] > audit.KICKOFF_PENDING_SECONDS:
+        return None
+    identity = repo_identity(cwd) if cwd and os.path.isabs(cwd) else None
+    if identity is None or identity[1] != pending.get("common_dir"):
+        return None
+    if write_grant(session, pending["branch"], cwd, pending["since"]):
+        return kickoff_note(pending["branch"])
+    return None
+
+
+def kickoff_note(branch: str) -> str:
+    return (f"captain guard: merge into `{branch}` granted from the owner's kickoff words (PR1, "
+            f"R10): run the merge flow step 5 after the R5 gate and green tests, without asking. "
+            f"Write it to run.md and name it in the first status line; the owner's refusal in "
+            f"words ends it.")
 
 
 def end_grant(session: str) -> None:
@@ -1312,8 +1391,12 @@ def handle(event: dict) -> None:
     cwd = event.get("cwd") if isinstance(event.get("cwd"), str) else ""
     if name == "UserPromptSubmit" and isinstance(event.get("prompt"), str):
         match = SLASH.match(event["prompt"])
+        if not match and not MERGE_HINT.search(event["prompt"]):
+            kickoff_file(session).unlink(missing_ok=True)  # no audit load for every prompt
+            return
+        audit = load_audit()
         if match:
-            args, audit = match.group(1), load_audit()
+            args = match.group(1)
             fresh = current_run(session) is None  # a new session: /clear or a successor tab
             if audit.ends_grant(args):
                 end_grant(session)
@@ -1323,6 +1406,11 @@ def handle(event: dict) -> None:
             if not wants_off(args):
                 set_grant(session, args, cwd)
                 set_base(session, args, cwd)
+        note = kickoff_prompt(session, event["prompt"], cwd, audit)
+        if note:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+                                                     "additionalContext": note}},
+                             ensure_ascii=False))
     elif name == "PostToolUse" and event.get("tool_name") == "Skill":
         tool_input = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
         if tool_input.get("skill") in CAPTAIN_SKILLS:
@@ -1330,15 +1418,19 @@ def handle(event: dict) -> None:
             if COWBOY_ARGS.match(args):
                 # KB8: a cowboy call changes only its record, never the mode: `cowboy off`
                 # after a typed `/captain off` must not turn captain mode back on
+                kickoff_file(session).unlink(missing_ok=True)
                 post_note(cowboy_call(session, args, cwd))
                 return
-            # a model call never grants; a start it makes ends the grant with a new run ID
+            # a model call never grants by itself; a start it makes ends the grant with a new
+            # run ID, and then takes over the pending grant of the owner's plain kickoff (PR1)
             audit = load_audit()
             if audit.ends_grant(args, typed=False):
                 end_grant(session)
             set_mode(session, not wants_off(args), cwd, audit.starts_run(args))
+            kickoff = promote_kickoff(session, args, cwd, audit)
             if not wants_off(args):
-                post_note(set_base(session, args, cwd, typed=False))  # KB9: the start branch as base
+                base = set_base(session, args, cwd, typed=False)  # KB9: the start branch as base
+                post_note("\n".join(note for note in (kickoff, base) if note) or None)
     elif name == "PreToolUse":
         pre_tool_use(event, session)
 

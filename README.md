@@ -55,7 +55,7 @@ when you name it.
 | Skill | Use it for | How to start it |
 |---|---|---|
 | `3amigos:3amigos` | Independent second opinions: a brainstorm, a shortlist, a keep/cut triage of many items | `/3amigos:3amigos <task>`, "3amigos", "convene the amigos" |
-| `3amigos:3amigos-setup` | Choose the default panel and the Gemini fallback | `/3amigos:3amigos-setup` |
+| `3amigos:3amigos-setup` | Choose the default panel, the Gemini fallback and each voter's model and effort | `/3amigos:3amigos-setup`, `/3amigos:3amigos-setup models codex=gpt-6.3-astra:medium opus=high` |
 | `branch-board:branch-board` | A status page of a repository's recent branches | "what branches are in flight", "who is on what" |
 | `captain:captain` | A coding run where this session coordinates background agents | `/captain:captain [<timebox>] [away]` |
 | `captain:captain-setup` | Notifications, tools and dev targets for the captain, once before the first run | `/captain:captain-setup` |
@@ -66,14 +66,20 @@ when you name it.
 | `clean-code:clean-code-swift` | The Swift / SwiftUI shape of the rules | loads by itself on `.swift` work |
 | `clean-code:clean-code-logging` | Fix or audit logs: Python JSON for GCP, TypeScript browser console | `/clean-code:clean-code-logging [audit]` |
 | `clean-code:architecture-fundamentals` | System architecture decisions and reviews, ADRs, fitness functions | `/clean-code:architecture-fundamentals <system or decision>` |
+| `clean-code:test-optimize` | Faster, leaner tests with proof that no use case or check is lost | `/clean-code:test-optimize`, "optimize the tests" |
+| `clean-code:e2e-use-cases` | Use cases in `docs/testing` and e2e for each, on test and production, cleaned up after | `/clean-code:e2e-use-cases`, "e2e tests by use case" |
 | `project-memory:memory-init` | Set up or repair committed project memory in `.agent-memory/` | `/project-memory:memory-init` |
 | `project-memory:memory-defrag` | Merge, split and trim the project memory files | `/project-memory:memory-defrag` |
+| `utils:brainstorming` | Talk a feature through to a design spec in `docs/plans/`, then build straight from it | "let's design X", "brainstorm", "write a spec" |
 | `utils:bg-claude-rc` | A new background session with Remote Control, to go on from a phone | "start a new claude in the background" |
-| `utils:new-session-tab` | A handover prompt and a new session in a new terminal tab | "write a handover prompt and start a new session" |
+| `utils:new-session-tab` | A handover prompt, its self-review, and a new session in a new terminal tab | "write a handover prompt and start a new session" |
 | `utils:one-by-one` | Go through findings or open points one at a time, every decision closed | "go through them one by one" |
 | `utils:review-page` | A local page to show visible work, or to accept deployed changes | "review page", "show it on a page", "acceptance checklist" |
 | `utils:self-review` | One pass over an output you just wrote, before anyone acts on it | "self review", "check that nothing was missed" |
 | `utils:share-artifact` | Share claude.ai artifacts with people by email | "share this artifact with <emails>" |
+| `utils:systematic-debugging` | Find the root cause of a bug or a failing test before any fix | "fix this bug", "the test fails" |
+| `utils:test-driven-development` | A failing test first, then the code, for every feature or fix | "implement X with TDD" |
+| `utils:writing-skills` | Write or change a skill with a red test first | "write a skill", "edit this skill" |
 
 ## Plugins
 
@@ -89,7 +95,9 @@ proposal; it never deletes or overwrites anything. Not for code review.
 Run `/3amigos:3amigos-setup` once: it writes the panel and the Gemini fallback
 (`vertex`, `key` or `none`) to `~/.claude/3amigos/config.json` or to the
 project's `.claude/3amigos.local.json`, never a secret. A run's `--panel` wins
-over both. See
+over both. Each voter's model and effort come from the config too (defaults:
+Codex `gpt-6.3-astra` medium, Opus high, Fable medium, Gemini `gemini-4-neon`
+then `gemini-4-argon`, medium); `/3amigos:3amigos-setup models …` changes only those. See
 [`plugins/3amigos/skills/3amigos/SKILL.md`](plugins/3amigos/skills/3amigos/SKILL.md).
 
 ### branch-board
@@ -200,8 +208,8 @@ change.
   verdict per function, file and boundary rule. An audit mode runs both over a
   whole tree.
 
-The language skills load by themselves for their files. `clean-code-logging`
-and `architecture-fundamentals` start by their slash commands. See
+The language skills load by themselves for their files. `clean-code-logging`,
+`architecture-fundamentals`, `test-optimize` and `e2e-use-cases` start by their slash commands. See
 [`plugins/clean-code/README.md`](plugins/clean-code/README.md) for the
 thresholds, the rules and a sample run.
 
@@ -224,6 +232,13 @@ Review `.agent-memory/` like CLAUDE.md. See
 
 Small helpers for working with Claude Code.
 
+- `brainstorming` asks one question at a time until it knows what you want and
+  why, lays out the approaches, and writes a design spec to
+  `docs/plans/YYYY-MM-DD-<topic>-design.md`, with a short part for the builder
+  (the files touched and the five inputs most likely to break the change). After
+  your approval the work goes straight from the spec to red tests and code; there
+  is no separate implementation plan.
+  See [`plugins/utils/skills/brainstorming/SKILL.md`](plugins/utils/skills/brainstorming/SKILL.md).
 - `bg-claude-rc` starts an empty background session in the repository's git
   root with Remote Control on, named `<repo-slug>-<YYYYMMDD>-rc<N>`, and prints
   its link. Needs `jq`.
@@ -252,6 +267,22 @@ Small helpers for working with Claude Code.
   background agent and invites only the addresses not yet invited, as Commenter
   unless you ask otherwise. It never makes an artifact public or removes anyone.
   See [`plugins/utils/skills/share-artifact/SKILL.md`](plugins/utils/skills/share-artifact/SKILL.md).
+- `systematic-debugging` finds the root cause before any fix: read the error,
+  reproduce, trace the data back, one hypothesis at a time, a failing test, one
+  fix, then the whole suite and a self-review.
+  See [`plugins/utils/skills/systematic-debugging/SKILL.md`](plugins/utils/skills/systematic-debugging/SKILL.md).
+- `test-driven-development`: no product code without a failing test first; after
+  green only a local clean up of the new code, the full cleanup comes after the
+  reviews.
+  See [`plugins/utils/skills/test-driven-development/SKILL.md`](plugins/utils/skills/test-driven-development/SKILL.md).
+- `writing-skills` applies the same cycle to skills: a test of the skill's
+  required content first, and a pressure scenario for wording that must change
+  how an agent behaves.
+  See [`plugins/utils/skills/writing-skills/SKILL.md`](plugins/utils/skills/writing-skills/SKILL.md).
+- These four are adapted from the superpowers plugin (MIT); see
+  [`plugins/utils/skills/THIRD-PARTY-NOTICES.md`](plugins/utils/skills/THIRD-PARTY-NOTICES.md).
+  With them installed, the superpowers plugin can be turned off:
+  `claude plugin disable superpowers@claude-plugins-official --scope user`.
 
 ## Repository rules for other projects
 

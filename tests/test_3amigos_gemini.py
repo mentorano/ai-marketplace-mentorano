@@ -57,7 +57,7 @@ argv = sys.argv[1:]
 '''
 
 # The agy stub, shapes as in the spec's "Verified on 2026-11-18". agy.json:
-# {"models": [agy ids], "models_mode": ok|hang|fail,
+# {"models": [agy ids], "models_mode": ok|hang|fail|notlogged,
 #  "modes": {model prefix: ok|short|limit|fail|hang|ptimeout|notlogged|unknown}}
 AGY = STUB_HEAD + r'''rec(who="agy", argv=argv, cwd=os.getcwd())
 conf = json.load(open(os.path.join(S, "agy.json")))
@@ -67,6 +67,9 @@ if argv[:1] == ["models"]:
     if conf["models_mode"] == "fail":
         sys.stderr.write("error: could not fetch the model list\n")
         sys.exit(2)
+    if conf["models_mode"] == "notlogged":
+        sys.stderr.write("Fetching available models...\nError: Eligibility check failed: verify your account\n")
+        sys.exit(1)
     print("Fetching available models...")
     for m in conf["models"]:
         print(m + "\t" + m.replace("-", " ").title())
@@ -129,7 +132,7 @@ MODEL_IN_PATH = re.compile(r"models/([^/:]+):generateContent")
 
 
 class GeminiStub(ThreadingHTTPServer):
-    """Both REST paths. modes: {model: ok|short|nojson|notjson|hang|close|401|402|403|404|429|500}."""
+    """Both REST paths. modes: {model: ok|short|nojson|notjson|echo|hang|close|401|402|403|404|429|500}."""
     daemon_threads = True
     block_on_close = False
 
@@ -166,6 +169,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         if mode == "notjson":
             return self.reply(200, "<html>this is not json</html>")
+        if mode == "echoerror":  # a body of another shape that echoes the token escaped, finishReason a list
+            token = self.headers.get("Authorization", "").split()[-1]
+            return self.reply(200, '{"error": "\\u%04x%s", "candidates": [{"finishReason": ["x"]}]}'
+                              % (ord(token[0]), token[1:]))
+        if mode == "echo":  # an answer that echoes the bearer token, escaped, and as its finishReason
+            token = self.headers.get("Authorization", "").split()[-1]
+            escaped = "\\u%04x" % ord(token[0]) + token[1:]
+            return self.reply(200, '{"candidates": [{"content": {"parts": [{"text": "%s"}]}, '
+                                   '"finishReason": "PRIVATE_%s"}]}' % (escaped, token.upper().replace("-", "_")))
         if mode.isdigit():
             code = int(mode)
             return self.reply(code, json.dumps({"error": {"code": code, "message": "stub error",
@@ -523,11 +535,11 @@ class GeminiChainTest(unittest.TestCase):
         self.assert_ok(line, "vertex", ARGON)  # hop 3 skipped, so hop 4 runs
         self.assertEqual(self.hops(), [("vertex", CARBON), ("agy", ARGON), ("vertex", ARGON)])
 
-    def test_agy_not_logged_in_drops_both_agy_hops_without_a_note(self):
+    def test_agy_not_logged_in_drops_both_agy_hops_with_the_unavailable_note(self):
         self.agy([CARBON + "-high", ARGON + "-high"], **{CARBON: "notlogged"})  # agy Argon would answer
         self.http(**{CARBON: "404"})
         line = self.run_panel()
-        self.assert_ok(line, "vertex", ARGON)
+        self.assert_ok(line, "vertex", ARGON, note="agy unavailable")
         self.assertEqual(self.hops(), [("agy", CARBON), ("vertex", CARBON), ("vertex", ARGON)])
 
     def test_agy_not_logged_in_on_the_last_hop_is_not_auth(self):
@@ -536,7 +548,7 @@ class GeminiChainTest(unittest.TestCase):
         line = self.run_panel()
         self.assert_missing(line, "exit 1")  # AR9: the agy exit code, not auth
         self.assertEqual(line["backend"], "agy", line)
-        self.assertEqual(line["note"], "", line)
+        self.assertEqual(line["note"], "agy unavailable", line)
 
     def test_prompt_over_200_kb_skips_both_agy_hops(self):
         (self.tmp / "data.md").write_text("x" * 210_000)
@@ -695,6 +707,49 @@ class GeminiChainTest(unittest.TestCase):
         self.http(**{CARBON: "nojson", ARGON: "nojson"})
         line = self.run_panel("--no-agy")
         self.assert_missing(line, "bad-json")
+
+    def test_failed_rest_answer_is_kept_raw_with_its_finish_reason_logged(self):
+        self.http(**{CARBON: "nojson", ARGON: "short"})
+        self.run_panel("--no-agy")
+        for model in (CARBON, ARGON):
+            with self.subTest(model=model):
+                raw = json.loads((self.out / f"gemini-{model}.raw.json").read_text())
+                self.assertEqual(raw["finishReason"], "STOP")
+                self.assertTrue(raw["text"])
+        log = (self.out / "gemini.log").read_text()
+        self.assertIn(f"vertex {CARBON}: finishReason STOP, raw answer in gemini-{CARBON}.raw.json", log)
+        self.assertNotIn(TOKEN, log)
+
+    def test_raw_answer_never_holds_the_token_and_a_free_text_finish_reason_is_not_logged(self):
+        self.http(**{CARBON: "echo", ARGON: "echo"})
+        self.run_panel("--no-agy")
+        raw = (self.out / f"gemini-{CARBON}.raw.json").read_text()
+        self.assertNotIn(TOKEN, raw)
+        self.assertIn("<redacted>", raw)
+        log = (self.out / "gemini.log").read_text()
+        self.assertIn(f"vertex {CARBON}: finishReason unknown", log)
+        self.assertNotIn(TOKEN, log)
+
+    def test_body_of_another_shape_is_decoded_before_the_token_is_cut_out(self):
+        self.http(**{CARBON: "echoerror", ARGON: "echoerror"})
+        line = self.run_panel("--no-agy")
+        self.assertEqual(line["status"], "missing", line)
+        raw = (self.out / f"gemini-{CARBON}.raw.json").read_text()
+        self.assertNotIn(TOKEN, json.loads(raw)["text"])
+        self.assertNotIn(TOKEN[1:], raw)
+        self.assertIn(f"vertex {CARBON}: finishReason unknown", (self.out / "gemini.log").read_text())
+
+    def test_answered_rest_hop_keeps_no_raw_file(self):
+        self.run_panel("--no-agy")
+        self.assertEqual(list(self.out.glob("gemini-*.raw.json")), [])
+
+    def test_agy_models_not_logged_in_is_named_in_the_log_and_the_note(self):
+        self.agy([], models_mode="notlogged")
+        line = self.run_panel()
+        self.assert_ok(line, "vertex", CARBON, note="agy unavailable")
+        log = (self.out / "gemini.log").read_text()
+        self.assertIn("agy models: exit 1, not logged in (Eligibility check failed)", log)
+        self.assertNotIn("verify your account", log)
 
     def test_rest_body_that_is_not_json_fails_the_hop_and_the_chain_goes_on(self):
         self.http(**{CARBON: "notjson", ARGON: "notjson"})

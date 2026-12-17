@@ -26,19 +26,24 @@ SCRIPTS = ROOT / "plugins" / "3amigos" / "skills" / "3amigos" / "scripts"
 PANEL = SCRIPTS / "panel.py"
 
 DEFAULT_PANEL = ["codex", "gemini", "fable"]
+DEFAULT_CODEX = {"model": "gpt-6.3-astra", "effort": "medium"}
+DEFAULT_OPUS = {"effort": "high"}
+DEFAULT_FABLE = {"effort": "medium"}
 DEFAULT_GEMINI = {
     "agy": True,
-    "model": "gemini-4-carbon",
+    "model": "gemini-4-neon",
     "model_fallback": "gemini-4-argon",
-    "effort": "high",
+    "effort": "medium",
     "fallback": "none",
     "vertex": {"project": None, "location": "global"},
     "key_env": "GEMINI_API_KEY",
     "key_dotenv": None,
 }
 
+MODEL_KEYS = {"codex.model", "codex.effort", "opus.effort", "fable.effort",
+              "gemini.model", "gemini.model_fallback", "gemini.effort"}
 DEFAULT_SOURCE_KEYS = {
-    "panel", "gemini.agy", "gemini.model", "gemini.model_fallback", "gemini.effort", "gemini.fallback",
+    "panel", "codex.model", "codex.effort", "opus.effort", "fable.effort", "gemini.agy", "gemini.model", "gemini.model_fallback", "gemini.effort", "gemini.fallback",
     "gemini.vertex.project", "gemini.vertex.location", "gemini.key_env", "gemini.key_dotenv",
 }
 
@@ -144,8 +149,20 @@ class LoadTest(ConfigTestBase):
         self.assertEqual(cfg["panel"], DEFAULT_PANEL)
         self.assertEqual(cfg["external"], ["codex", "gemini"])
         self.assertEqual(cfg["gemini"], DEFAULT_GEMINI)
+        self.assertEqual((cfg["codex"], cfg["opus"], cfg["fable"]), (DEFAULT_CODEX, DEFAULT_OPUS, DEFAULT_FABLE))
+        self.assertEqual(cfg["defaults_version"], amigos_config().DEFAULTS_VERSION)
         self.assertEqual(cfg["errors"], [])
         self.assertEqual(cfg["sources"], {key: "default" for key in DEFAULT_SOURCE_KEYS})
+
+    def test_codex_opus_and_fable_keys_are_read_from_the_config(self):
+        self.user_config({"version": 1, "codex": {"model": "gpt-user", "effort": "high"},
+                          "opus": {"effort": "max"}, "fable": {"effort": "low"}})
+        cfg = self.load(self.plain)
+        self.assertEqual(cfg["errors"], [])
+        self.assertEqual((cfg["codex"], cfg["opus"], cfg["fable"]),
+                         ({"model": "gpt-user", "effort": "high"}, {"effort": "max"}, {"effort": "low"}))
+        for key in ("codex.model", "codex.effort", "opus.effort", "fable.effort"):
+            self.assertEqual(cfg["sources"][key], "user", key)
 
     def test_user_config_is_read_from_home_claude_3amigos_config_json(self):
         self.user_config({"version": 1, "gemini": {"model": "gemini-user-model"}})
@@ -188,7 +205,7 @@ class LoadTest(ConfigTestBase):
         cfg = self.load(sep)
         self.assertIsNone(cfg["project_root"])
         self.assertEqual(cfg["files"]["project"], "none (no main checkout)")
-        self.assertEqual(cfg["gemini"]["effort"], "high")
+        self.assertEqual(cfg["gemini"]["effort"], DEFAULT_GEMINI["effort"])
         self.assertNotIn("project", cfg["sources"].values())
 
     def test_user_and_project_keys_merge_key_by_key(self):
@@ -199,7 +216,7 @@ class LoadTest(ConfigTestBase):
         self.assertEqual((cfg["gemini"]["model"], cfg["sources"]["gemini.model"]), ("gemini-user-model", "user"))
         self.assertEqual((cfg["gemini"]["effort"], cfg["sources"]["gemini.effort"]), ("low", "project"))
         self.assertEqual((cfg["gemini"]["model_fallback"], cfg["sources"]["gemini.model_fallback"]),
-                         ("gemini-4-argon", "default"))
+                         (DEFAULT_GEMINI["model_fallback"], "default"))
 
     def test_project_wins_over_user_on_the_same_key(self):
         repo = self.make_repo()
@@ -283,8 +300,22 @@ class BrokenConfigTest(ConfigTestBase):
         path = self.project_config(repo, {"version": 1, "gemini": {"effort": "extreme", "fallback": "cloud"}})
         cfg = self.load(repo)
         self.assert_error_names(cfg, path)
-        self.assertEqual(cfg["gemini"]["effort"], "high")
+        self.assertEqual(cfg["gemini"]["effort"], DEFAULT_GEMINI["effort"])
         self.assertEqual(cfg["gemini"]["fallback"], "none")
+
+    def test_bad_codex_opus_and_fable_values_are_errors_and_the_defaults_stay(self):
+        path = self.user_config({"version": 1, "codex": {"model": "", "effort": "max"},
+                                 "opus": {"effort": "extreme", "model": "opus-5.5"}, "fable": "medium"})
+        cfg = self.load(self.plain)
+        self.assert_error_names(cfg, path)
+        self.assertEqual(len(cfg["errors"]), 5, cfg["errors"])  # opus.model is an unknown key
+        self.assertEqual((cfg["codex"], cfg["opus"], cfg["fable"]), (DEFAULT_CODEX, DEFAULT_OPUS, DEFAULT_FABLE))
+
+    def test_setup_defaults_must_be_a_non_empty_string(self):
+        path = self.user_config({"version": 1, "setup_defaults": ""})
+        self.assert_error_names(self.load(self.plain), path)
+        self.user_config({"version": 1, "setup_defaults": "0.8.0"})
+        self.assertEqual(self.load(self.plain)["errors"], [])
 
     def test_unknown_top_level_key_is_an_error(self):
         path = self.user_config({"version": 1, "voters": ["codex"]})
@@ -524,6 +555,38 @@ class PanelCliTest(ConfigTestBase):
 
     def test_voters_outside_the_run_panel_external_voters_exits_2(self):
         p = self.run_panel(*self.run_args(), "--panel", "codex,opus,fable", "--voters", "gemini", cwd=self.plain)
+        self.assertEqual(p.returncode, 2, (p.stdout, p.stderr))
+        self.assert_no_voter_ran()
+
+    def args_stub(self):
+        """A codex stub that also writes its arguments, one per line, to codex.args."""
+        stub = self.bin / "codex"
+        stub.write_text('#!/bin/sh\nprintf x >> "$STUB_DIR/codex.calls"\n'
+                        'printf "%s\\n" "$@" > "$STUB_DIR/codex.args"\nexit 1\n')
+        stub.chmod(0o755)
+
+    def codex_model_and_effort(self):
+        args = (self.tmp / "codex.args").read_text().splitlines()
+        return args[args.index("-m") + 1], args[args.index("-c") + 1]
+
+    def test_codex_runs_the_default_model_and_effort(self):
+        self.args_stub()
+        p = self.run_panel(*self.run_args(), "--deadline", "30", "--voters", "codex", cwd=self.plain)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.codex_model_and_effort(), ("gpt-6.3-astra", "model_reasoning_effort=medium"))
+
+    def test_codex_runs_the_config_model_and_effort_and_effort_flag_wins(self):
+        self.args_stub()
+        self.user_config({"version": 1, "setup_defaults": "0.8.0",
+                          "codex": {"model": "gpt-user", "effort": "low"}})
+        self.run_panel(*self.run_args(), "--deadline", "30", "--voters", "codex", cwd=self.plain)
+        self.assertEqual(self.codex_model_and_effort(), ("gpt-user", "model_reasoning_effort=low"))
+        self.run_panel(*self.run_args(), "--deadline", "30", "--voters", "codex", "--effort", "high",
+                       cwd=self.plain)
+        self.assertEqual(self.codex_model_and_effort(), ("gpt-user", "model_reasoning_effort=high"))
+
+    def test_effort_flag_outside_the_codex_efforts_exits_2(self):
+        p = self.run_panel(*self.run_args(), "--effort", "max", cwd=self.plain)
         self.assertEqual(p.returncode, 2, (p.stdout, p.stderr))
         self.assert_no_voter_ran()
 

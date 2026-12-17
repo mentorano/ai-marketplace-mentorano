@@ -8,8 +8,9 @@ description: Use when the owner says "3amigos", asks to convene the amigos, or a
 `<skill dir>` below = the base directory shown when this skill loads (a plugin cache path, or `~/.claude/skills/3amigos`).
 
 Three independent voters get the same task and the same data. The pool has four voters:
-Codex (`gpt-6-astra`), Gemini (`gemini-4-carbon`, then `gemini-4-argon`), a Claude Opus agent
-and a Claude Fable agent. The panel is always three of them. The default panel is Codex,
+Codex, Gemini, a Claude Opus agent and a Claude Fable agent. Their models and efforts come from
+the config (defaults: Codex `gpt-6.3-astra` at `medium`; Gemini `gemini-4-neon`, then
+`gemini-4-argon`, at `medium`; Opus at `high`; Fable at `medium`). The panel is always three of them. The default panel is Codex,
 Gemini and Fable: three providers. Each voter answers once in
 JSON. One synthesizer then merges the answers, and the owner gets proposals with their
 authorship and level of agreement. The panel never deletes or overwrites anything itself:
@@ -29,8 +30,12 @@ everything it produces is a proposal.
 ## Workflow
 
 1. **The panel.** Run `python3 <skill dir>/scripts/panel.py --show-config`. It prints the
-   effective config as one JSON line: the panel, its external voters, the Gemini settings,
-   and where each value came from. It never prints a key or a token.
+   effective config as one JSON line: the panel, its external voters, the model and effort
+   of each voter (`codex`, `opus`, `fable`, `gemini`), and where each value came from. It
+   never prints a key or a token.
+   - A user config written by an older setup (no `setup_defaults` key) gets the missing model
+     and effort keys from the defaults once, on this first read; `panel.py` says so in one
+     stderr line. Pass that line on to the owner. A value already in the file never changes.
    - The panel comes from, in this order: the `--panel` the caller names for this run, the
      project config, the user config, the default (`codex`, `gemini`, `fable`).
    - The caller may name a panel for this run with `--panel a,b,c`: three different names
@@ -66,13 +71,18 @@ everything it produces is a proposal.
      same deadline (`--deadline`, default 600 s). Codex runs in `<dir>/work-codex/`,
      Gemini in `<dir>/work-gemini/`.
      Raise `--deadline` only for large lists (see REFERENCE.md).
+     Codex runs `codex.model` at `codex.effort`. Pass `--effort <level>` only when the owner
+     asked for a Codex effort for this task; it then holds for this run only.
    - `panel.py` prints one status line per voter. The Gemini line also carries `backend`
      (`agy`, `vertex` or `key`), `model` (the API model name, never the `agy` id) and `note`
      (`""` by default).
-   - Opus, when it is on the panel: an `Agent` with `model: "opus"`. It reads `task.md` and
+   - Opus, when it is on the panel: an `Agent` with `model: "opus"` and `effort` = `opus.effort`
+     of the `--show-config` line (another effort only when the owner asked for one for this
+     task). It reads `task.md` and
      `data.md` and writes `<dir>/opus.json`. Its prompt says: read only these two files;
      never list or read any other file in `<dir>`.
-   - Fable, when it is on the panel: an `Agent` with `model: "fable"`, with the same prompt
+   - Fable, when it is on the panel: an `Agent` with `model: "fable"` and `effort` =
+     `fable.effort` (the same rule), with the same prompt
      rules and the plain task, no extra framing. It writes `<dir>/fable.json`.
    - Check each agent's answer with the same contract:
      `python3 <skill dir>/scripts/panel.py --check <dir>/<voter>.json --require <key>=<N>`
@@ -81,7 +91,8 @@ everything it produces is a proposal.
 5. **A voter is missing** (`panel.py` prints `"status":"missing"`: a failure, a usage limit, a
    bad answer, or `"why":"deadline"` when Codex or Gemini did not answer in time; or an Opus
    or Fable agent fails or its `--check` says `missing`): as soon as that arrives, start a
-   stand-in `Agent` with `model: "fable"`, with the same task, contract and prompt rules. Do
+   stand-in `Agent` with `model: "fable"` and `effort` = `fable.effort`, with the same task,
+   contract and prompt rules. Do
    not wait for the other voters first. Reserve the stand-in's file name when you start the
    Agent, so two stand-ins never share a file.
    - When Fable is on the panel, each stand-in, whoever it replaces, writes the next free name
@@ -99,8 +110,15 @@ everything it produces is a proposal.
      `<files>` is an explicit list: only the files whose status line said `"status":"ok"`
      (from a run or from `--check`). Never a glob: stale files and `tally.json` would be fed
      in. `--voters 3` is the expected panel size, so missing voters cannot manufacture consensus.
-     The result splits the items into `agree`, `majority`, `split` and `insufficient`; items a
-     voter sent with a duplicate id or a missing field are counted as `invalid`.
+     It has two outputs. `tally.py` itself writes `<dir of the first file>/tally.json`: a list
+     with one row per item, `{"id", "decision", "kind", "details", "votes"}`, where `kind` is
+     `agree`, `majority`, `split` or `insufficient`. Its stdout is one summary line of counts,
+     for example `{"items": 12, "agree": 8, "majority": 3, "split": 1, "invalid": 0,
+     "skipped": [], "missing": {}, "file": "<dir>/tally.json"}`: the kinds there are numbers,
+     not lists. Read the items from `tally.json`. Save stdout as `<dir>/tally.out` and never
+     redirect it into `tally.json`: the shell would write the summary over the file
+     (`tally.py` refuses that case with exit 2). Items a voter sent with a duplicate id or a
+     missing field are counted as `invalid`.
      More files than `--voters`, or two files with one voter name (`a/codex.json` and
      `b/codex.json`), is an error: exit 2, nothing written. A file that is not JSON or lacks
      the `<key>` list is listed under `skipped` with the reason and counts as a missing voter.
@@ -149,6 +167,15 @@ everything it produces is a proposal.
      - Fallback `key`: tell the owner to set the variable named by `key_env`, or to fix the
        file named by `key_dotenv`. Never print the key's value.
    - `note` `agy usage limit`: say that `agy` hit its usage limit in this run.
+   - `note` `agy unavailable`: `agy` did not work in this run (its model list failed, or it is
+     not logged in). When `command grep -c "Eligibility check failed" <dir>/gemini.log` is above
+     0, say "agy is not logged in: open agy once and log in"; else say that `agy` failed. When
+     it fails run after run, the owner may set `gemini.agy` to `false` with the
+     `3amigos:3amigos-setup` skill, which saves its seconds in each run.
+   - A Gemini REST hop that ended `bad-json` or with an answer that broke the contract leaves
+     its decoded answer text and `finishReason` in `<dir>/gemini-<model>.raw.json` (the
+     credential cut out) and the `finishReason` in `gemini.log`. Name
+     the file in the report; never paste its content into the chat.
    - Gemini `missing` with why `exit <n>`, and `<dir>/gemini.log` names "Eligibility check
      failed": say "agy is not logged in: open agy once and log in".
    - Why `no-backend`: no Gemini backend is set up; name the `3amigos:3amigos-setup` skill.
@@ -160,6 +187,8 @@ A captain run uses this panel for its full consensus (captain `reference/consens
 Captain's main session runs the workflow above as a triage task, with these settings:
 
 - `--out` is the run dir `tmp/captain/<run>/amigos-<ID>/`, one per panel.
+- Each voter runs at its config effort: captain passes no `--effort` and no Agent `effort`
+  of its own, unless the owner asked for an effort for this task; then it passes that one.
 - Captain picks the panel itself, per decision class, with no question to the owner, and
   passes it with `--panel` to every `panel.py` call of that panel (`--show-config` too):
   technical (design, architecture, spec critique, code-related triage) → `opus,codex,gemini`;
