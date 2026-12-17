@@ -204,34 +204,30 @@ bypasses the alias, because `codex` is an argument of `timeout`, not a shell wor
 also portable to Linux, where `timeout` cannot exec the shell builtin `command`. (Typed
 directly without a timeout, the equivalent is `command codex --search exec …`.)
 
-Model id (KB7): `gpt-6.1-terra` by default, for every review and consult; `gpt-6.3-astra` at
-effort `medium` for every vote (a mini-consensus opinion, and the full consensus without 3amigos);
-`gpt-6-astra` only for complex creative or research work (a creative draft, a research
-consult). Always the full id: a bare short name ("terra", "astra")
-fails with HTTP 400 "The 'astra' model is not supported when using Codex with a ChatGPT
+Model id (KB7): `gpt-6.3-astra` at effort `medium` for every Codex call: a review, a consult,
+a vote (a mini-consensus opinion, and the full consensus without 3amigos), a creative draft.
+Always the full id: the bare short name "astra" fails with HTTP 400 "The 'astra' model is not supported when using Codex with a ChatGPT
 account".
 
-**Model choice:** the agent that launches the Codex call chooses the model itself: the
-`captain:runner` for a review or a consult, a writer for its own mini-consensus, main for a
-direct call. `gpt-6.1-terra` for a review or a consult, `gpt-6.3-astra` for a vote,
-`gpt-6-astra` for a creative or research task. Every such agent
-writes the choice and a one-line reason to its report (`Model: <full id> <effort> — <reason>`)
+**Who launches:** the `captain:runner` for a review or a consult, a writer for its own
+mini-consensus, main for a direct call. A model or an effort the owner names for the task wins.
+Every such agent writes the model, the effort and a one-line reason to its report (`Model: <full id> <effort> — <reason>`)
 and main records that line in `run.md`; for its own call main writes the line there itself. Main's prompt to a runner states this rule and the
-task, never a chosen model.
+task.
 
-**Effort (EF1):** terra `-c model_reasoning_effort=high` for a review (R6, R7), `medium` for a
-quick consult. `gpt-6.3-astra`: `medium` for a vote (R9). A full consensus through 3amigos uses
+**Effort (EF1):** `-c model_reasoning_effort=medium`; `high` only for a very complex creative
+or research task. A full consensus through 3amigos uses
 each voter's effort from the 3amigos config (Codex `medium` by default); captain passes
 another one only when the owner asked for it for this task.
-`gpt-6-astra`: `medium`, `high` only for a very complex creative or research task. The flag is always passed: `~/.codex/config.toml` defaults to
+The flag is always passed: `~/.codex/config.toml` defaults to
 `high`. Use Codex freely; there is no quota to save. Only the usage-limit fallback below
 applies.
-**Why:** 30.10.2026: the owner moved the captain skill's Codex calls to terra: it reviews
-faster. 30.09.2026 the owner had confirmed `medium` for astra reviews (EF3): no source measures
+**Why:** 17.12.2026: the owner moved every Codex call to astra, after terra (30.10.2026, for its
+speed) for reviews and astra for votes. 30.09.2026 the owner confirmed `medium` for astra reviews (EF3): no source measures
 review quality by effort, and the one index by level shows +1 point for +22% cost from
 `medium` to `high`.
 
-The runner (`captain:runner`) chooses the model and effort (above), then works in three steps:
+The runner (`captain:runner`) works in three steps:
 
 1. One Bash call fixes the log prefix and prints it:
    `mkdir -p ./tmp/claude-logs && echo "./tmp/claude-logs/codex-review-<slug>-$(date +%Y%m%d-%H%M%S).log"`.
@@ -241,13 +237,12 @@ The runner (`captain:runner`) chooses the model and effort (above), then works i
 
 ```bash
 LOG='<literal log prefix from step 1>'
-(command timeout 1200 codex --search exec -m gpt-6.1-terra -c model_reasoning_effort=high \
+(command timeout 1200 codex --search exec -m gpt-6.3-astra -c model_reasoning_effort=medium \
    -s read-only -C '<abs repo or worktree>' -o "$LOG.final.md" - < "$LOG.prompt.md" \
    > "$LOG" 2>&1; echo $? > "$LOG.exit")
 ```
 
-- `-m` and the effort are the runner's choice: `-m gpt-6-astra -c model_reasoning_effort=medium`
-  for a creative or research task.
+- Another `-m` or effort only when the owner named it, or `high` as above.
 
 - With a box, when the R6 bound applies, replace `1200` with the time left before park, in
   seconds, never under 300; below 300 no review starts (R6). Park here is the one time boundary
@@ -271,9 +266,9 @@ LOG='<literal log prefix from step 1>'
   writer by that path, never through main (KT1).
 - The runner's prompt carries the model rule, unchanged (it holds without the plugin agent
   types, R4):
-  `Choose the Codex model yourself: gpt-6.1-terra (effort high for a review, medium for a consult) by default, gpt-6.3-astra effort medium for a vote, gpt-6-astra only for a creative or research task.`
+  `Run Codex with gpt-6.3-astra at effort medium; high only for a very complex creative or research task. A model or effort the owner named wins.`
 - The runner's prompt ends with this line, unchanged:
-  `Your final report (after re-invocation, not an interim one): the verdict line VERBATIM, the count of findings (blocking / non-blocking), the path of the -o final file, and the exit code. Not the findings themselves. No commentary. Add one line: Model: <full id> <effort> — <one-line reason for the choice>.`
+  `Your final report (after re-invocation, not an interim one): the verdict line VERBATIM, the count of findings (blocking / non-blocking), the path of the -o final file, and the exit code. Not the findings themselves. No commentary. Add one line: Model: <full id> <effort> — <one-line reason>.`
   A hand-back that says it waits on background work is interim: it carries no verdict. Main
   keeps the agent at `notified: no`, records nothing from it, and waits for the next
   notification of the same agent.
@@ -283,7 +278,7 @@ LOG='<literal log prefix from step 1>'
 - Reviews take 1.5–6 min, sometimes 14.
 
 Alternative: the `codex:codex-rescue` agent with a prompt starting
-`--model gpt-6.1-terra --effort high` (astra for a creative or research task, as above).
+`--model gpt-6.3-astra --effort medium`.
 When it returns only the first log lines, the main session sends a subagent to wait for the
 rest; it never polls.
 

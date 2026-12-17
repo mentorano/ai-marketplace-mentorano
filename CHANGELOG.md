@@ -98,6 +98,12 @@ is answered or left on purpose.
 
 ## captain
 
+### 0.38.0
+
+Every Codex call uses `gpt-6.3-astra` at effort `medium`: reviews and consults too, which ran on
+`gpt-6.1-terra` (reviews at `high`). `gpt-6-astra` for creative work is gone; `high` stays for a very
+complex creative or research task. A model or an effort the owner names for the task wins.
+
 ### 0.37.2
 
 The kickoff grant is named by its rule, R10, in the guard's messages, the comments and

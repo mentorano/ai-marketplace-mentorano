@@ -171,12 +171,12 @@ if important things are still left, but only after a 3amigos assessment".
 
 ### R7 — Codex is the default reviewer; Opus is the fallback
 
-Codex (`gpt-6.1-terra`, read-only, web search on; the launcher picks the model) reviews specs and
+Codex (`gpt-6.3-astra`, effort `medium`, read-only, web search on) reviews specs and
 code freely; do not ration it. Codex off in the config `tools` → `captain:deep` (very complex) or
 `captain:worker`, never the writer. A `captain:runner` waits for it; main never polls. A usage
 limit or an unrecoverable failure → a fresh Opus reviewer. Details: `reference/tools.md`.
 **Why:** a review hung 27 min on web docs (the timeout caps it); one session idled 3h17m after
-the limit reset. 30.10.2026: terra is faster. 26.11.2026: web on, platform claims were unchecked.
+the limit reset. 17.12.2026: one model, astra. 26.11.2026: web on, platform claims were unchecked.
 
 ### R8 — Fable and agy draft and vote, never review code
 

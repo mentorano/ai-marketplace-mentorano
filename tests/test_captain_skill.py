@@ -72,7 +72,7 @@ def code_lines(text: str) -> list[str]:
 
 def tools_md_problems(text: str) -> list[str]:
     problems = []
-    for needle in ("gpt-6.1-terra", "gpt-6-astra", "--print-timeout"):
+    for needle in ("gpt-6.3-astra", "--print-timeout"):
         if needle not in text:
             problems.append(f"missing {needle}")
     code = code_lines(text)
@@ -2552,10 +2552,10 @@ class GeminiPanelTextTest(unittest.TestCase):
 
     def test_versions_match(self):
         plugin = json.loads(read_text(PLUGIN_DIR / ".claude-plugin" / "plugin.json"))
-        self.assertEqual("0.37.2", plugin["version"])  # bumped when the kickoff grant took the name of its rule
+        self.assertEqual("0.38.0", plugin["version"])  # bumped when every Codex call moved to one model
         manifest = json.loads(read_text(ROOT / ".claude-plugin" / "marketplace.json"))
         entry = next(p for p in manifest["plugins"] if p["name"] == "captain")
-        self.assertEqual("0.37.2", entry["version"])
+        self.assertEqual("0.38.0", entry["version"])
 
     def test_consensus_md_follows_the_effective_panel(self):
         text = self.flat(self.CONSENSUS_MD)
@@ -2799,27 +2799,33 @@ class RunLessonsTextTest(unittest.TestCase):
         self.assertIn("confirmed `medium` for astra reviews (EF3)", read_text(TOOLS_MD))
 
     def test_codex_votes_run_on_astra_63_medium(self):
-        for path, needle in ((TOOLS_MD, "`gpt-6.3-astra` at\neffort `medium` for every vote"),
+        for path, needle in ((TOOLS_MD, "a vote (a mini-consensus opinion"),
                              (SKILL_DIR / "reference" / "consensus.md", "Codex (`gpt-6.3-astra`, effort `medium`,"),
                              (PROMPTS_MD, "Codex: `gpt-6.3-astra`, effort `medium`")):
             with self.subTest(path=path.name):
                 self.assertIn(needle, read_text(path))
 
-    def test_terra_is_the_default_codex_model(self):  # KB7
+    def test_astra_63_medium_is_the_one_codex_model(self):
         text = read_text(TOOLS_MD)
-        self.assertTrue(any("codex --search exec -m gpt-6.1-terra -c model_reasoning_effort=high" in line
-                            for line in code_lines(text)), "review command is not terra high")
-        for needle in ("**Model choice:**", "`Model: <full id> <effort> — <reason>`",
-                       "`--model gpt-6.1-terra --effort high`", "`gpt-6.3-astra` `medium`",
-                       "Add one line: Model: <full id> <effort>",
-                       "`Choose the Codex model yourself: gpt-6.1-terra (effort high"):
+        self.assertTrue(any("codex --search exec -m gpt-6.3-astra -c model_reasoning_effort=medium" in line
+                            for line in code_lines(text)), "review command is not astra 6.3 medium")
+        for needle in ("`gpt-6.3-astra` at effort `medium` for every Codex call", "`Model: <full id> <effort> — <reason>`",
+                       "`--model gpt-6.3-astra --effort medium`", "Add one line: Model: <full id> <effort>",
+                       "`Run Codex with gpt-6.3-astra at effort medium"):
             with self.subTest(needle=needle):
                 self.assertIn(needle, text)
         r7 = read_text(SKILL_MD).split("### R7", 1)[1].split("\n### ", 1)[0]
-        self.assertIn("`gpt-6.1-terra`", r7)
-        self.assertIn("the launcher picks the model", r7)
-        self.assertIn("`gpt-6.1-terra`", read_text(SKILL_DIR.parents[1] / "agents" / "runner.md"))
+        self.assertIn("`gpt-6.3-astra`, effort `medium`", r7)
+        runner = read_text(SKILL_DIR.parents[1] / "agents" / "runner.md")
+        self.assertIn("`gpt-6.3-astra` (full id) at effort `medium`", runner)
+        for text in (text, runner):  # the owner's word wins in both
+            self.assertIn("A model or effort the owner named wins.", text)
 
+    def test_no_captain_text_names_an_older_codex_model(self):
+        for path in sorted(SKILL_DIR.parents[1].rglob("*.md")):
+            with self.subTest(path=path.name):
+                self.assertNotRegex(read_text(path), r"gpt-6\.1-terra|gpt-6-astra")
+                self.assertNotRegex(read_text(path), r"(?i)launcher picks|choose the (?:codex )?model yourself")
 
 
 class FewerStopsTextTest(unittest.TestCase):

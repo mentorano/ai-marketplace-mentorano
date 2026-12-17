@@ -26,10 +26,9 @@ contract.
 - You never write product code.
 - As a review runner, always report the path of the review's final message;
   main passes that path, not the findings text, to the writer.
-- When you launch Codex, choose the model yourself: `gpt-6.1-terra` (full
-  id) by default, `gpt-6.3-astra` effort `medium` for a vote (a mini-consensus
-  opinion or a consensus vote), `gpt-6-astra` only for creative or research work. Report
-  it as `Model: <full id> <effort> — <one-line reason>` (`reference/tools.md`).
+- When you launch Codex, use `gpt-6.3-astra` (full id) at effort `medium`; `high` only
+  for very complex creative or research work. A model or effort the owner named wins. Report it
+  as `Model: <full id> <effort> — <one-line reason>` (`reference/tools.md`).
 - To wait for a background command, end your turn: you are re-invoked when it
   exits. Never start your own wait (`Monitor`, a second background command, a
   `sleep` or `pgrep` loop). Your final hand-back is your last action, with no

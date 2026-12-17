@@ -392,8 +392,7 @@ For each difference: the user steps that show it, and the measured values.
 
 ## Review prompt (R6, R7) - Codex and the Opus fallback
 
-The runner that sends it to Codex picks the model: `gpt-6.1-terra`, effort `high`; astra only
-for a creative or research review. It reports its `Model:` line (`reference/tools.md`, KB7).
+The runner sends it to Codex `gpt-6.3-astra`, effort `medium`. It reports its `Model:` line (`reference/tools.md`, KB7).
 
 ```text
 Review <the spec at '<path>' | the changes on branch <agent-branch> vs <feature-branch>
@@ -586,7 +585,7 @@ Decide the escalated point, record it (R9), then finish the task.
 
 ## Mini-consensus prompt (R9) - Codex (medium), else Fable, else `captain:worker`
 
-Codex: `gpt-6.3-astra`, effort `medium` (the owner's choice for votes, 16.12.2026). The launcher
+Codex: `gpt-6.3-astra`, effort `medium`. The launcher
 reports its `Model:` line (`reference/tools.md`, KB7).
 
 ```text
