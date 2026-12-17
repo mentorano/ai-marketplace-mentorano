@@ -1,0 +1,36 @@
+{
+  "name": "todo-demo",
+  "language": "en-US",
+  "video": {"width": 1280, "height": 720, "fps": 30},
+  "brand": {"footer": "Todo demo · tutorial", "part_label": "PART",
+            "accent": "#e8711a", "accent_dark": "#b4530f", "paper": "#faf8f3", "ink": "#3d3027"},
+  "zoom_target": "#root",
+  "teaser_card": {"title": "Todo demo in one minute", "subtitle": "Add, finish and clear your tasks"},
+  "chapters": [
+    {"id": "c1", "title": "1. Adding a task", "subtitle": "Write it down before you forget it", "card": true,
+     "beats": [
+       {"id": "c1a", "text": "First: adding a task."},
+       {"id": "c1b", "text": "Click the field at the top and type what needs doing."},
+       {"id": "c1c", "text": "Press Add, and the task appears in the list below."}
+     ]},
+    {"id": "c2", "title": "2. Finishing and filtering", "subtitle": "Tick it off, then choose what to see", "card": false,
+     "caption_top": 470, "caption_left": null,
+     "beats": [
+       {"id": "c2a", "text": "Second: finishing and filtering."},
+       {"id": "c2b", "text": "Tick the box next to a task when it is done."},
+       {"id": "c2c", "text": "The Show menu shows only the open tasks, then all of them again.",
+        "say": "The Show menu shows only the open tasks, and then all of them again."}
+     ]},
+    {"id": "c3", "title": "3. Clearing the list", "subtitle": "Remove what is finished", "card": true,
+     "beats": [
+       {"id": "c3a", "text": "Third: clearing the list."},
+       {"id": "c3b", "text": "Clear done asks first, so nothing goes by accident."},
+       {"id": "c3c", "text": "Confirm, and only the open tasks are left."}
+     ]}
+  ],
+  "teaser": [
+    {"id": "t1", "text": "A todo list in under a minute."},
+    {"id": "t2", "text": "Type a task and add it with one click.", "clip": {"chapter": "c1", "beat": "c1c", "shift": 0.5}},
+    {"id": "t3", "text": "Then clear what is done, and keep going."}
+  ]
+}

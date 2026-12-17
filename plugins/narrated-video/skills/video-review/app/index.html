@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video review</title>
+  <link rel="stylesheet" href="/app/style.css">
+</head>
+<body>
+  <div id="banner" class="banner" hidden role="alert">
+    <span id="banner-text"></span>
+    <button id="banner-close" class="ghost" title="Dismiss">×</button>
+  </div>
+
+  <header class="top">
+    <h1 id="title">Video review</h1>
+    <span id="draft-tag" class="tag draft" hidden title="Built with build.py draft (half size)">draft</span>
+    <span id="pending-tag" class="tag warn" hidden></span>
+    <label id="version-box" class="version-box" hidden>Version
+      <select id="version-select"></select>
+    </label>
+    <button id="seg-mode" type="button" hidden
+      title="Segment mode: one segment's piece, stems and takes at a time; accept a segment">Parts</button>
+    <span class="spacer"></span>
+    <button id="help-btn" class="ghost" title="Keyboard shortcuts (?)">?</button>
+  </header>
+
+  <main class="layout">
+    <section class="left">
+      <div id="player" class="player film-only">
+        <video id="video" preload="auto" playsinline></video>
+        <canvas id="overlay" class="overlay" hidden></canvas>
+        <div id="media-error" class="media-error" hidden>
+          <p><strong>This browser cannot play the video.</strong> Make an MP4 copy (H.264/AAC) and
+            start the review on the copy:</p>
+          <pre id="ffmpeg-cmd"></pre>
+          <p id="media-error-detail" class="muted"></p>
+        </div>
+      </div>
+
+      <div id="draw-bar" class="toolbar draw-bar" hidden>
+        <span class="muted">Draw:</span>
+        <div class="seg" role="group">
+          <button data-tool="rect" class="on" title="Rectangle">▭ Rect</button>
+          <button data-tool="arrow" title="Arrow">➚ Arrow</button>
+          <button data-tool="path" title="Freehand">✎ Free</button>
+        </div>
+        <input id="shape-label" type="text" maxlength="40" placeholder="label for the next shape (optional)">
+        <button id="draw-undo" title="Undo the last shape">Undo</button>
+        <span class="spacer"></span>
+        <button id="draw-cancel" class="ghost">Cancel</button>
+        <button id="draw-done" class="primary">Use drawing</button>
+      </div>
+
+      <div class="toolbar controls film-only">
+        <button id="play" class="primary" title="Play / pause (space)">▶</button>
+        <button id="step-back" title="Previous frame (,)">⏮</button>
+        <button id="step-fwd" title="Next frame (.)">⏭</button>
+        <span id="time" class="time">0:00.000 / 0:00.000</span>
+        <input id="scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek">
+        <select id="speed" title="Speed">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
+        <button id="draw-btn" title="Draw on this frame (d)">Draw</button>
+        <button id="comment-btn" title="Comment at the current time (c)">Comment</button>
+        <button id="popout-btn" type="button" hidden
+          title="Opens the video in a new window for the other screen (p)">⧉ Detach video</button>
+      </div>
+
+      <div id="stems" class="toolbar stems film-only" hidden>
+        <span class="muted">Audio:</span>
+        <span id="stem-toggles"></span>
+        <span class="note">approximate mix: muting plays the build's stems, which lack the final fades, limiter and encode</span>
+      </div>
+
+      <div id="narration" class="narration film-only" hidden>
+        <div id="narr-current" class="narr-current"></div>
+        <div id="narr-say" class="narr-say"></div>
+        <div id="narr-next" class="narr-next"></div>
+      </div>
+
+      <div id="zoom" class="toolbar zoom film-only" hidden>
+        <span class="muted">Timeline:</span>
+        <button type="button" id="zoom-out" title="Zoom out (-)">−</button>
+        <button type="button" id="zoom-in" title="Zoom in (+)">+</button>
+        <button type="button" id="zoom-fit" title="The whole video (0)">Fit</button>
+        <span id="zoom-label" class="muted"></span>
+        <span class="note">⌘/Ctrl + wheel zooms at the mouse; the wheel scrolls</span>
+      </div>
+      <div id="lanes" class="lanes film-only"></div>
+
+      <div id="seg-panel" class="seg-panel" hidden>
+        <ul id="seg-list" class="seg-list"></ul>
+        <div class="seg-main">
+          <div id="seg-src" class="toolbar seg-src">
+            <button id="seg-source" type="button" hidden
+              title="Version: the pieces this version was joined from. Disk: the current piece of every segment (parts.json), no film needed">Disk</button>
+            <button id="seg-all" type="button" title="Play every segment one after the other">▶ All</button>
+            <label id="seg-only-wrap" class="toggle" hidden title="Show only the parts that changed since the shown version (or are new)"><input id="seg-only" type="checkbox"> changed only</label>
+            <span id="seg-src-note" class="muted small-text"></span>
+          </div>
+          <p id="seg-empty" class="muted">Pick a segment on the left.</p>
+          <div id="seg-view" class="seg-view" hidden>
+            <div class="seg-head">
+              <strong id="seg-title"></strong>
+              <span id="seg-time" class="anchor"></span>
+              <span id="seg-badges" class="badges"></span>
+            </div>
+            <div id="seg-reason" class="seg-reason" hidden></div>
+            <div id="seg-player" class="player">
+              <video id="seg-video" preload="auto" playsinline></video>
+            </div>
+            <div id="seg-controls" class="toolbar controls">
+              <button id="seg-play" class="primary" title="Play / pause the piece (space)">▶</button>
+              <span id="seg-clock" class="time">0:00.000 / 0:00.000</span>
+              <input id="seg-scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek in the piece">
+              <button id="seg-comment" title="Comment at this time of the piece (c)">Comment</button>
+            </div>
+            <div class="seg-text-wrap">
+              <div id="seg-text" class="seg-text clamped"></div>
+              <button id="seg-text-more" type="button" class="link" hidden aria-expanded="false">more</button>
+            </div>
+            <div id="seg-stems" class="toolbar stems" hidden>
+              <span class="muted">Audio:</span>
+              <span id="seg-stem-toggles"></span>
+              <span class="note">the piece's sound always plays from its two stems; a music segment adds the film's music under it</span>
+            </div>
+            <div class="toolbar seg-accept">
+              <span id="seg-accept-state" class="muted"></span>
+              <span class="spacer"></span>
+              <button id="seg-undo" type="button" hidden>Undo accept</button>
+              <button id="seg-accept" type="button" class="primary">Accept</button>
+            </div>
+            <div id="seg-takes" class="card seg-takes" hidden></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div id="item-info" class="card item-info" hidden></div>
+      <form id="form" class="card form" hidden>
+        <div class="form-head">
+          <strong id="form-title">New comment</strong>
+          <span id="form-anchor" class="anchor"></span>
+        </div>
+        <div id="form-anchor-kind" class="seg small" role="group">
+          <button type="button" data-kind="point">Point</button>
+          <button type="button" data-kind="range">Range (i / o)</button>
+          <button type="button" data-kind="item" hidden>Element</button>
+        </div>
+        <div id="form-item" class="muted small-text"></div>
+        <textarea id="form-text" rows="4" placeholder="What is wrong, what must change"></textarea>
+        <div id="form-drawing" class="muted small-text"></div>
+        <div class="form-actions">
+          <button type="button" id="form-draw">Draw…</button>
+          <span class="spacer"></span>
+          <button type="button" id="form-cancel" class="ghost">Cancel</button>
+          <button type="submit" id="form-save" class="primary">Save</button>
+        </div>
+      </form>
+
+      <div class="filters">
+        <select id="filter-status" title="Filter by status">
+          <option value="all">All statuses</option>
+          <option value="open">Open</option>
+          <option value="addressed">Addressed</option>
+          <option value="closed">Closed</option>
+          <option value="wontfix">Won't fix</option>
+        </select>
+        <select id="filter-version" title="Filter by version">
+          <option value="all">All versions</option>
+        </select>
+        <label title="Show the closed and won't-fix comments"><input type="checkbox" id="filter-closed"> Show closed</label>
+        <label title="Hide the comments made on an older version than the one shown"><input type="checkbox" id="filter-stale"> Hide older</label>
+        <span id="count" class="muted"></span>
+      </div>
+      <ul id="comments" class="comments"></ul>
+    </aside>
+  </main>
+
+  <dialog id="note-dialog">
+    <form method="dialog" id="note-form">
+      <p id="note-title"></p>
+      <textarea id="note-text" rows="3" placeholder="Note"></textarea>
+      <div class="form-actions">
+        <span class="spacer"></span>
+        <button value="cancel" class="ghost" formnovalidate>Cancel</button>
+        <button value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="help-dialog" class="keys-dialog" aria-labelledby="keys-title">
+    <form method="dialog">
+      <div class="keys-head"><h2 id="keys-title">Keyboard shortcuts</h2><button class="ghost keys-x" aria-label="Close">✕</button></div>
+      <div class="keys-grid">
+        <section><h3>Playback</h3><dl>
+          <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
+          <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Previous / next frame</dd>
+          <dt><kbd>p</kbd></dt><dd>Video in its own window (another screen) / close it</dd>
+        </dl></section>
+        <section><h3>Comments</h3><dl>
+          <dt><kbd>c</kbd></dt><dd>Comment at the current time</dd>
+          <dt><kbd>i</kbd> <kbd>o</kbd></dt><dd>Range start / end for the comment</dd>
+          <dt><kbd>d</kbd></dt><dd>Draw on the frame (pauses first)</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Cancel drawing or the comment form</dd>
+        </dl></section>
+        <section><h3>Timeline lanes</h3><dl>
+          <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom in / out</dd>
+          <dt><kbd>0</kbd></dt><dd>The whole video</dd>
+          <dt><kbd>⌘</kbd>/<kbd>Ctrl</kbd> + wheel</dt><dd>Zoom</dd>
+        </dl></section>
+        <section><h3>Parts (segments) &amp; help</h3><dl>
+          <dt><kbd>Space</kbd> <kbd>,</kbd> <kbd>.</kbd> <kbd>c</kbd></dt><dd>Act on the selected piece; no drawing</dd>
+          <dt><kbd>?</kbd></dt><dd>This panel (also the ? button)</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Close this panel</dd>
+        </dl></section>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/app/app.js"></script>
+</body>
+</html>

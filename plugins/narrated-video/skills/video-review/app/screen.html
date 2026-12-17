@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video review — screen</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    video { display: block; width: 100vw; height: 100vh; object-fit: contain; background: #000; }
+    .hint {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+      padding: 8px 16px; border-radius: 8px; background: rgba(0, 0, 0, .7); color: #fff;
+      font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; pointer-events: none;
+    }
+    :fullscreen .hint, .hint[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <video id="video" preload="auto" playsinline></video>
+  <div id="hint" class="hint">Click for full screen (or F; a double click leaves it)</div>
+  <script type="module" src="/app/screen.js"></script>
+</body>
+</html>

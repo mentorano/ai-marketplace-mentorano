@@ -11,10 +11,12 @@ What changed in each version is in [`CHANGELOG.md`](CHANGELOG.md).
 ```bash
 /plugin marketplace add mentorano/ai-marketplace-mentorano
 /plugin install 3amigos@ai-marketplace-mentorano
+/plugin install bgm-stress@ai-marketplace-mentorano
 /plugin install branch-board@ai-marketplace-mentorano
 /plugin install captain@ai-marketplace-mentorano
 /plugin install cc-safety-net@ai-marketplace-mentorano
 /plugin install clean-code@ai-marketplace-mentorano
+/plugin install narrated-video@ai-marketplace-mentorano
 /plugin install project-memory@ai-marketplace-mentorano
 /plugin install utils@ai-marketplace-mentorano
 ```
@@ -56,6 +58,7 @@ when you name it.
 |---|---|---|
 | `3amigos:3amigos` | Independent second opinions: a brainstorm, a shortlist, a keep/cut triage of many items | `/3amigos:3amigos <task>`, "3amigos", "convene the amigos" |
 | `3amigos:3amigos-setup` | Choose the default panel, the Gemini fallback and each voter's model and effort | `/3amigos:3amigos-setup`, `/3amigos:3amigos-setup models codex=gpt-6.3-astra:medium opus=high` |
+| `bgm-stress:bgm-stress` | Stress marks for Bulgarian text from the public bgmstress model, on a CPU, offline | "stress-mark this with the local model", "bgmstress" |
 | `branch-board:branch-board` | A status page of a repository's recent branches | "what branches are in flight", "who is on what" |
 | `captain:captain` | A coding run where this session coordinates background agents | `/captain:captain [<timebox>] [away]` |
 | `captain:captain-setup` | Notifications, tools and dev targets for the captain, once before the first run | `/captain:captain-setup` |
@@ -68,6 +71,9 @@ when you name it.
 | `clean-code:architecture-fundamentals` | System architecture decisions and reviews, ADRs, fitness functions | `/clean-code:architecture-fundamentals <system or decision>` |
 | `clean-code:test-optimize` | Faster, leaner tests with proof that no use case or check is lost | `/clean-code:test-optimize`, "optimize the tests" |
 | `clean-code:e2e-use-cases` | Use cases in `docs/testing` and e2e for each, on test and production, cleaned up after | `/clean-code:e2e-use-cases`, "e2e tests by use case" |
+| `narrated-video:tutorial-video` | A narrated tutorial, demo or walkthrough video of a web app | "make a tutorial video of this app" |
+| `narrated-video:pitch-video` | A narrated pitch, presentation, trailer or explainer video | "make a pitch video of this game" |
+| `narrated-video:video-review` | Watch a video in a local page, comment on it, rebuild from the comments | "review this video", "rebuild from the comments" |
 | `project-memory:memory-init` | Set up or repair committed project memory in `.agent-memory/` | `/project-memory:memory-init` |
 | `project-memory:memory-defrag` | Merge, split and trim the project memory files | `/project-memory:memory-defrag` |
 | `utils:brainstorming` | Talk a feature through to a design spec in `docs/plans/`, then build straight from it | "let's design X", "brainstorm", "write a spec" |
@@ -99,6 +105,17 @@ over both. Each voter's model and effort come from the config too (defaults:
 Codex `gpt-6.3-astra` medium, Opus high, Fable medium, Gemini `gemini-4-neon`
 then `gemini-4-argon`, medium); `/3amigos:3amigos-setup models …` changes only those. See
 [`plugins/3amigos/skills/3amigos/SKILL.md`](plugins/3amigos/skills/3amigos/SKILL.md).
+
+### bgm-stress
+
+Stress marks for Bulgarian text from the public
+[`monydochev/bgmstress`](https://huggingface.co/monydochev/bgmstress) model (MIT): one neural
+network reads the whole sentence and marks every word of two or more syllables, on a CPU, offline
+after the first download. `stress.py` runs it through `uv` with the wheel and the model pinned to
+one Hugging Face commit (or through `$BGM_STRESS_PYTHON`), keeps the author's mark on a word marked
+once, writes numbers as words, and lists the words the model was unsure of. `--json` prints the bg-stress server's answer
+shape, so narrated-video uses it when no bg-stress server is set up. See
+[`plugins/bgm-stress/skills/bgm-stress/SKILL.md`](plugins/bgm-stress/skills/bgm-stress/SKILL.md).
 
 ### branch-board
 
@@ -213,6 +230,17 @@ The language skills load by themselves for their files. `clean-code-logging`,
 [`plugins/clean-code/README.md`](plugins/clean-code/README.md) for the
 thresholds, the rules and a sample run.
 
+### narrated-video
+
+Narrated videos of web apps and games with a synthetic voice-over, in three skills.
+`tutorial-video` records the app with Playwright while it waits for each narrated line;
+`pitch-video` drafts and times the voice first, then fits slides, recordings with the app's own
+sound, motion scenes and stills to it; `video-review` is a local page for comments on a video,
+which the agent turns into a new version. Gemini TTS speaks, through `GEMINI_API_KEY` or Vertex
+AI; the tools are `ffmpeg`, Node with Playwright and Python with `numpy`. Bulgarian lines are
+stress-marked first, by a bg-stress server when one is set up, else by the bgm-stress plugin's
+local model. See [`plugins/narrated-video/README.md`](plugins/narrated-video/README.md).
+
 ### project-memory
 
 Committed project memory: durable rules about the code — traps, verification
@@ -311,6 +339,8 @@ revisions suite builds scratch repositories and checks `--at` and every
 `--compare` verdict of both scripts. The skills suite checks every `SKILL.md`
 frontmatter and the two manifests. The bg-claude-rc suite runs
 `start.sh` against a stub `claude` and a temporary `HOME`, so it starts nothing.
+The bgm-stress suite stubs the model run, plus one live run of the
+real model through `uv` that skips when `uv` is not installed.
 The new-session-tab suite runs `new-session-tab.py` against stub `supacode`,
 `cmux` and `claude` binaries, so it opens no tab.
 The captain suite checks the skill's text — every rule
@@ -330,6 +360,10 @@ pin stays on 5.x.
 The Kotlin, Swift, Java and shell tests parse through tree-sitter.
 `run-tests.sh` installs the core and each grammar once into
 `tmp/clean-code-cache`; without network access those tests skip.
+
+The narrated-video tests need `numpy`: when `python3` lacks it, `run-tests.sh`
+re-runs itself under `uv run --no-project --with numpy`, and without `uv` it
+says on stderr that those tests will skip.
 
 ```bash
 BB_COLLECT=<path-to-another-collect.py> ./run-tests.sh

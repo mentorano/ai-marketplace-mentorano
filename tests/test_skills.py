@@ -17,6 +17,7 @@ EXPECTED = {
     "architecture-fundamentals",
     "3amigos",
     "bg-claude-rc",
+    "bgm-stress",
     "branch-board",
     "brainstorming",
     "captain",
@@ -34,11 +35,14 @@ EXPECTED = {
     "memory-init",
     "new-session-tab",
     "one-by-one",
+    "pitch-video",
     "review-page",
     "self-review",
     "share-artifact",
     "systematic-debugging",
     "test-driven-development",
+    "tutorial-video",
+    "video-review",
     "writing-skills",
 }
 

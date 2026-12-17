@@ -49,6 +49,24 @@
       ]
     },
     {
+      "name": "bgm-stress",
+      "source": "./plugins/bgm-stress",
+      "description": "Stress marks for Bulgarian text from the public bgmstress model (monydochev/bgmstress on Hugging Face, MIT): one neural network that reads the whole sentence, runs on a CPU and works offline after the first download. A standard-library script runs it through uv with a pinned wheel and model revision, keeps the author's mark on a word marked once, writes numbers as words and lists the words the model was unsure of. narrated-video uses it when no bg-stress server is set up.",
+      "version": "0.1.0",
+      "license": "MIT",
+      "author": {
+        "name": "Ivan Dachev",
+        "email": "ivan@mentorano.com"
+      },
+      "keywords": [
+        "bulgarian",
+        "stress",
+        "tts",
+        "offline",
+        "text"
+      ]
+    },
+    {
       "name": "captain",
       "source": "./plugins/captain",
       "description": "A coordinator for coding runs, with a time box only when the owner names one, shared as a team plugin — one main session that coordinates background subagents in git worktrees and does the light work (reads, git inspection, notes) itself, with Codex reviews first (Opus when Codex is not installed), a 15-minute health check, and destructive or outward actions queued for the user at the end of the run. Run /captain:captain-setup once first to choose notifications and quiet hours. Code and functionality only; not for production, devops or external writes beyond listed dev targets and the merge and deploys the owner's kickoff asks for.",
@@ -129,6 +147,33 @@
         "defragment",
         "team",
         "claude-md"
+      ]
+    },
+    {
+      "name": "narrated-video",
+      "source": "./plugins/narrated-video",
+      "description": "Narrated videos of web apps and games with a synthetic voice-over, in three skills. tutorial-video: step-by-step tutorials, demos and walkthroughs; Playwright records the app while it waits for each line, ffmpeg assembles chapters, title cards, subtitles and an optional teaser. pitch-video: concept, pitch, presentation, trailer and explainer videos; the voice is drafted and timed first, then slides, recordings of the app with its own sound, motion scenes and stills are fitted to it, with one or two narrators, the app's sound ducked under the voice, a music bed, burned-in captions and a size budget. Gemini TTS speaks (Gemini API key or Vertex AI). video-review: a local web page to watch a video and leave comments at a time, a range, a drawn frame or an element of a pitch or tutorial video, stored in one JSON file for an agent, which rebuilds the video as a new version when the owner asks. Carries the lessons for stable TTS pitch and tempo, pronunciation, cut-off lines, rate limits, ducking and audio sync.",
+      "version": "0.10.0",
+      "license": "MIT",
+      "author": {
+        "name": "Ivan Dachev",
+        "email": "ivan@mentorano.com"
+      },
+      "keywords": [
+        "video",
+        "tutorial",
+        "tts",
+        "gemini",
+        "playwright",
+        "ffmpeg",
+        "pitch",
+        "trailer",
+        "explainer",
+        "concept",
+        "game",
+        "music",
+        "captions",
+        "review"
       ]
     },
     {

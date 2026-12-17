@@ -64,6 +64,15 @@ asks for the default panel and the Gemini fallback (`vertex`, `key` or `none`), 
 both configs and never a secret, then tests each chosen scope with one tiny panel run, in which
 Gemini may make up to two paid fallback requests.
 
+## bgm-stress
+
+### 0.1.0
+
+New plugin: stress marks for Bulgarian text from the public `monydochev/bgmstress` model (MIT,
+CPU, offline after the first download). `stress.py` runs it through `uv` with the wheel and the
+model pinned to one Hugging Face commit, or through `BGM_STRESS_PYTHON`; plain output with the
+unsure words on stderr, or `--json` in the bg-stress server's answer shape.
+
 ## branch-board
 
 ### 0.1.1
@@ -343,6 +352,16 @@ An ADR or an architecture review is self-reviewed with
 JavaScript file (a type annotation, `private`) is an error: such a `.js` file
 is a broken run and such an inline HTML script is listed as `UNPARSED`; two
 inline scripts on one HTML line count that line once.
+
+## narrated-video
+
+### 0.10.0
+
+A Bulgarian line needs no server any more: when no bg-stress server (`BG_STRESS_URL`) and no
+bg-stress plugin are set up, the stresses come from the bgm-stress plugin's local model. The
+stress cache records which source answered, the logs name it, the model's unsure words become
+checks, and the author's marks move word by word when the model writes numbers as words. What 0.8.0 to 0.9.2 added is in
+[`plugins/narrated-video/README.md`](plugins/narrated-video/README.md).
 
 ## project-memory
 

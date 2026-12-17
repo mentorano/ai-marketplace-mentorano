@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- A tiny local game for trying record_source.cjs: catch the moving target.
+     Sound comes from three places on purpose, so a recording shows whether the audio tee caught all of them:
+     an effects AudioContext (hit / miss beeps), a second AudioContext (a soft music loop) and an <audio> element
+     (a chime on every level-up, a generated wav).
+     ?demo=1 plays itself (a bot clicks every 0.9 s, hits 3 of 4); otherwise click the target or press Space.
+     Probe: window.__state() → {phase, level, score, hits, misses, last}; e.g. find "s.level === 2".
+       node record_source.cjs --url "file:///…/demo-game.html?demo=1" --out rec/play.mp4 --secs 20 \
+            --probe "window.__state()" --pulse -->
+<html><head><meta charset="utf-8"><title>Catch</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#faf8f3;font-family:system-ui,sans-serif;color:#2a2420;user-select:none}
+  #hud{position:absolute;left:24px;top:18px;font-weight:800;font-size:28px}
+  #msg{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-weight:900;font-size:56px;text-align:center}
+  #tg{position:absolute;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;background:#e8711a;box-shadow:0 0 0 8px #fff,0 8px 24px #0003;cursor:pointer;display:none}
+  #fx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}
+</style></head>
+<body>
+<div id="hud"></div>
+<div id="msg">Catch<br><small style="font-size:28px;font-weight:700">click or press Space</small></div>
+<div id="tg"></div>
+<div id="fx"></div>
+<script>
+  const S = { phase: 'menu', level: 1, score: 0, hits: 0, misses: 0, last: null };
+  window.__state = () => ({ ...S });
+  const $ = id => document.getElementById(id), hud = $('hud'), tg = $('tg'), fx = $('fx'), msg = $('msg');
+  let sfx = null, music = null, chime = null, x = 0.5, y = 0.5, vx = 0.23, vy = 0.17, tPrev = 0;
+
+  // Effects: one short tone per event.
+  function beep(f, d, type = 'square', vol = 0.18) {
+    if (!sfx) return;
+    const o = sfx.createOscillator(), g = sfx.createGain(), t = sfx.currentTime;
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.connect(g).connect(sfx.destination); o.start(t); o.stop(t + d);
+  }
+
+  // Music: a second context playing four notes in a loop, scheduled ahead.
+  function startMusic() {
+    music = new AudioContext();
+    const notes = [262, 330, 392, 330], g = music.createGain(); g.gain.value = 0.06; g.connect(music.destination);
+    let at = music.currentTime + 0.1, k = 0;
+    setInterval(() => { while (at < music.currentTime + 1) {
+      const o = music.createOscillator(); o.type = 'triangle'; o.frequency.value = notes[k++ % 4];
+      const e = music.createGain(); e.gain.setValueAtTime(1, at); e.gain.exponentialRampToValueAtTime(0.01, at + 0.45);
+      o.connect(e).connect(g); o.start(at); o.stop(at + 0.5); at += 0.5; } }, 200);
+  }
+
+  // The chime: a generated 16-bit wav played by an <audio> element (a media element, not Web Audio).
+  function makeChime() {
+    const rate = 24000, n = rate * 0.6, buf = new DataView(new ArrayBuffer(44 + n * 2));
+    const str = (o, s) => [...s].forEach((c, i) => buf.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); buf.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); buf.setUint32(16, 16, true); buf.setUint16(20, 1, true);
+    buf.setUint16(22, 1, true); buf.setUint32(24, rate, true); buf.setUint32(28, rate * 2, true); buf.setUint16(32, 2, true);
+    buf.setUint16(34, 16, true); str(36, 'data'); buf.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const t = i / rate, v = Math.sin(2 * Math.PI * 880 * t) * 0.5 + Math.sin(2 * Math.PI * 1320 * t) * 0.3;
+      buf.setInt16(44 + i * 2, v * Math.exp(-5 * t) * 20000, true); }
+    chime = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+  }
+
+  function start() {
+    if (S.phase !== 'menu') return;
+    sfx = new AudioContext(); startMusic(); makeChime();
+    S.phase = 'play'; msg.style.display = 'none'; tg.style.display = 'block'; beep(660, 0.2, 'sine');
+  }
+
+  function flash(color) { fx.style.background = color; fx.style.opacity = 0.18; setTimeout(() => { fx.style.opacity = 0; }, 120); }
+
+  function shot(hit) {
+    if (S.phase !== 'play') return;
+    if (hit) {
+      S.hits++; S.score += 10 * S.level; S.last = 'hit'; beep(880, 0.15); flash('#1f9d48');
+      if (S.hits % 5 === 0) { S.level++; S.last = 'level'; chime.currentTime = 0; chime.play().catch(() => {}); vx *= 1.25; vy *= 1.25; }
+    } else { S.misses++; S.last = 'miss'; beep(160, 0.3, 'sawtooth', 0.12); flash('#d6303a'); }
+  }
+
+  tg.addEventListener('pointerdown', e => { e.stopPropagation(); shot(true); });
+  document.addEventListener('pointerdown', () => (S.phase === 'menu' ? start() : shot(false)));
+  document.addEventListener('keydown', e => { if (e.code === 'Space') S.phase === 'menu' ? start() : shot(true); });
+
+  function frame(t) {
+    const dt = Math.min(0.05, (t - tPrev) / 1000); tPrev = t;
+    if (S.phase === 'play') {
+      x += vx * dt; y += vy * dt;
+      if (x < 0.08 || x > 0.92) vx = -vx; if (y < 0.15 || y > 0.9) vy = -vy;
+      tg.style.left = (x * 100) + '%'; tg.style.top = (y * 100) + '%';
+    }
+    hud.textContent = `Level ${S.level} · Score ${S.score} · ${S.hits} hits · ${S.misses} misses`;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // Demo mode: starts by itself and a bot plays (3 hits, then a miss, again and again).
+  if (new URLSearchParams(location.search).get('demo') === '1') {
+    setTimeout(start, 300);
+    let k = 0; setInterval(() => shot(++k % 4 !== 0), 900);
+  }
+</script>
+</body></html>

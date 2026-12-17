@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- A motion scene for render_scene.cjs without any animation library (contract: window.__seek(t), window.__ready).
+     Every frame is a pure function of t: no timers, no requestAnimationFrame loop, no Math.random.
+     Query: ?title=…&sub=…&accent=%23e8711a  (render_scene.cjs --query "title=Hello&sub=World").
+     Timeline: 0–1.2 s the title rises in, 0.6–3 s the bars grow, 2.4 s the subtitle, 4–6 s a slow drift; held after 6 s. -->
+<html><head><meta charset="utf-8"><title>Scene example</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#faf8f3;font-family:system-ui,sans-serif;color:#2a2420}
+  canvas{position:absolute;inset:0;width:100%;height:100%}
+  .t{position:absolute;left:8vw;top:30vh;font-weight:900;font-size:10vh;letter-spacing:-.02em;will-change:transform,opacity}
+  .s{position:absolute;left:8vw;top:46vh;font-weight:700;font-size:4.4vh;opacity:0}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div class="t" id="t"></div>
+<div class="s" id="s"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const accent = q.get('accent') || '#e8711a', accent2 = q.get('accent2') || '#2b8fd6';
+  document.getElementById('t').textContent = q.get('title') || 'Voice first, picture second';
+  document.getElementById('s').textContent = q.get('sub') || 'Every frame is drawn from t alone';
+  const cv = document.getElementById('c'), g = cv.getContext('2d');
+  const W = cv.width = innerWidth * devicePixelRatio, H = cv.height = innerHeight * devicePixelRatio;
+
+  const clamp = x => Math.max(0, Math.min(1, x));
+  const ease = x => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };          // ease-out cubic
+  const span = (t, a, b) => ease((t - a) / (b - a));                            // 0 → 1 between a and b
+  const BARS = [0.42, 0.66, 0.54, 0.9, 0.74];
+
+  function draw(t) {
+    g.clearRect(0, 0, W, H);
+    const drift = span(t, 4, 6) * 0.04 * W;
+    BARS.forEach((v, i) => {
+      const k = span(t, 0.6 + i * 0.25, 1.8 + i * 0.25), bw = W * 0.06, x = W * 0.58 + i * bw * 1.35 - drift, h = H * 0.55 * v * k;
+      g.fillStyle = i % 2 ? accent2 : accent;
+      g.fillRect(x, H * 0.82 - h, bw, h);
+    });
+    g.fillStyle = '#2a242033';
+    g.fillRect(W * 0.56 - drift, H * 0.82, W * 0.42, H * 0.006);
+    const a = span(t, 0, 1.2), title = document.getElementById('t').style;
+    title.opacity = a;
+    title.transform = `translateY(${(1 - a) * 6}vh) translateX(${-drift / devicePixelRatio}px)`;
+    document.getElementById('s').style.opacity = span(t, 2.4, 3.2);
+  }
+
+  // The contract: draw the exact state at t (render_scene.cjs awaits it, then waits two frames and takes the shot).
+  window.__seek = t => draw(t);
+  document.fonts.ready.then(() => { draw(0); window.__ready = true; });
+</script>
+</body></html>

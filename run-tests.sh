@@ -6,6 +6,20 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# The narrated-video suites mix audio through numpy and skip without it, so a
+# python3 without numpy still reports OK. Re-run under uv with numpy then;
+# RUN_TESTS_UV stops the re-run from looping.
+if ! python3 -c 'import numpy' 2> /dev/null; then
+  if [ -n "${RUN_TESTS_UV:-}" ]; then
+    echo "run-tests: still no numpy under uv, the numpy video tests will skip" >&2
+  elif command -v uv > /dev/null; then
+    echo "run-tests: python3 has no numpy, re-running under uv run --no-project --with numpy"
+    RUN_TESTS_UV=1 exec uv run --no-project --with numpy "./$(basename "$0")" "$@"
+  else
+    echo "run-tests: python3 has no numpy and uv is missing, the numpy video tests will skip; fix: install uv, or run python3 -m pip install numpy" >&2
+  fi
+fi
+
 # The clean-code TypeScript tests measure through the repo's own typescript
 # package (package.json). Install it once; without npm those tests skip.
 if [ -f package.json ] && [ ! -d node_modules/typescript ] && command -v npm > /dev/null; then
@@ -49,6 +63,7 @@ python3 tests/test_boundaries.py "$@"
 python3 tests/test_revisions.py "$@"
 python3 tests/test_skills.py "$@"
 python3 tests/test_bg_claude_rc.py "$@"
+python3 tests/test_bgm_stress.py "$@"
 python3 tests/test_captain_skill.py "$@"
 python3 tests/test_new_session_tab.py "$@"
 python3 tests/test_share_artifact.py "$@"
@@ -72,3 +87,18 @@ python3 tests/test_3amigos_config.py "$@"
 python3 tests/test_3amigos_fill.py "$@"
 python3 tests/test_3amigos_gemini.py "$@"
 python3 tests/test_project_memory.py "$@"
+python3 tests/test_tutorial_video_tts.py "$@"
+python3 tests/test_tutorial_video_assemble.py "$@"
+python3 tests/test_narrated_video_mix.py "$@"
+python3 tests/test_pitch_video_storyboard.py "$@"
+python3 tests/test_pitch_video_build.py "$@"
+python3 tests/test_pitch_video_check.py "$@"
+python3 tests/test_film_lint.py "$@"
+python3 tests/test_narrated_video_stress.py "$@"
+python3 tests/test_narrated_video_bgm.py "$@"
+python3 tests/test_pitch_video_record_source.py "$@"
+python3 tests/test_pitch_video_render_scene.py "$@"
+python3 tests/test_video_review_manifest.py "$@"
+python3 tests/test_video_review_ui.py "$@"
+python3 tests/test_video_review_store.py "$@"
+python3 tests/test_video_review_server.py "$@"

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todo demo</title>
+<!-- A small self-contained page to try the recording on: no network, no storage, state lives in memory. -->
+<style>
+  :root { --ink: #222; --muted: #666; --line: #ddd; --accent: #3b6ea8; --paper: #fff; --bg: #f2f2ef; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.4 -apple-system, Helvetica, Arial, sans-serif; }
+  #root { max-width: 720px; margin: 48px auto; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 28px 32px; }
+  h1 { margin: 0 0 20px; font-size: 30px; }
+  .bar { display: flex; gap: 10px; margin-bottom: 18px; }
+  input[type=text] { flex: 1; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  button, select { font: inherit; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .filters { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; color: var(--muted); }
+  ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  li { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+  li.done span { text-decoration: line-through; color: var(--muted); }
+  li input { width: 20px; height: 20px; }
+  .empty { padding: 18px 4px; color: var(--muted); }
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 24px 28px; max-width: 420px; }
+  dialog::backdrop { background: rgba(0, 0, 0, .35); }
+  dialog h2 { margin: 0 0 8px; font-size: 22px; }
+  dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+</style>
+</head>
+<body>
+<div id="root">
+  <h1>My tasks</h1>
+  <form class="bar" id="add-form">
+    <input type="text" id="new-task" aria-label="New task" placeholder="What needs doing?" autocomplete="off">
+    <button type="submit" class="primary">Add</button>
+  </form>
+  <div class="filters">
+    <label>Show
+      <select id="filter" aria-label="Filter">
+        <option value="all">All</option>
+        <option value="open">Open</option>
+        <option value="done">Done</option>
+      </select>
+    </label>
+    <span id="count" aria-live="polite"></span>
+    <button type="button" id="clear">Clear done</button>
+  </div>
+  <ul id="list" aria-label="Tasks"></ul>
+</div>
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Clear finished tasks?</h2>
+  <p id="confirm-text"></p>
+  <div class="actions">
+    <button type="button" id="cancel">Cancel</button>
+    <button type="button" id="ok" class="primary">Clear</button>
+  </div>
+</dialog>
+<script>
+  const tasks = [];
+  const $ = id => document.getElementById(id);
+  function render() {
+    const f = $('filter').value;
+    const shown = tasks.filter(t => f === 'all' || (f === 'done') === t.done);
+    $('list').replaceChildren(...shown.map(t => {
+      const li = document.createElement('li'); li.className = t.done ? 'done' : '';
+      const box = document.createElement('input'); box.type = 'checkbox'; box.checked = t.done;
+      box.setAttribute('aria-label', 'Done: ' + t.text);
+      box.addEventListener('change', () => { t.done = box.checked; render(); });
+      const span = document.createElement('span'); span.textContent = t.text;
+      li.append(box, span); return li;
+    }));
+    if (!shown.length) $('list').append(Object.assign(document.createElement('li'), { className: 'empty', textContent: 'Nothing here yet.' }));
+    const open = tasks.filter(t => !t.done).length;
+    $('count').textContent = `${open} open, ${tasks.length - open} done`;
+  }
+  $('add-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('new-task').value.trim();
+    if (text) tasks.push({ text, done: false });
+    $('new-task').value = ''; render();
+  });
+  $('filter').addEventListener('change', render);
+  $('clear').addEventListener('click', () => {
+    const n = tasks.filter(t => t.done).length;
+    $('confirm-text').textContent = n ? `${n} finished task${n > 1 ? 's' : ''} will be removed.` : 'There are no finished tasks.';
+    $('confirm').showModal();
+  });
+  $('cancel').addEventListener('click', () => $('confirm').close());
+  $('ok').addEventListener('click', () => {
+    for (let i = tasks.length - 1; i >= 0; i--) if (tasks[i].done) tasks.splice(i, 1);
+    $('confirm').close(); render();
+  });
+  render();
+</script>
+</body>
+</html>

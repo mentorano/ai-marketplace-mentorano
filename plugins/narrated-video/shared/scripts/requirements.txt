@@ -1,0 +1,3 @@
+numpy
+# Vertex backend only:
+google-auth[requests]

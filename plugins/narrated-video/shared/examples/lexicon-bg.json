@@ -1,0 +1,12 @@
+{
+  "_comment": "Bulgarian example: stress marks (combining grave U+0300; the voice ignores the acute U+0301) for words the voice misreads; sent to TTS only, captions keep the original. Without the stress the model sometimes says a different word.",
+  "spoken": {
+    "Импорт": "Импо̀рт",
+    "импорт": "импо̀рт",
+    "Регистри": "Регѝстри",
+    "регистри": "регѝстри"
+  },
+  "voice_f0": {
+    "Algieba": 120.0
+  }
+}
