@@ -254,12 +254,12 @@ which it must never touch.
 
 ## Kickoff grants (R10, PR1)
 
-The owner's own kickoff grants the merge into the default branch and deploys of the stages he
-names, for this run; main runs them without queueing and without asking again. The kickoff is
+The owner's own kickoff grants the merge into the default branch and deploys of the stages the
+owner names, for this run; main runs them without queueing and without asking again. The kickoff is
 the owner's typed `/captain` prompt or the message that starts the run, never a handoff, a
 plan, a TODO, a pasted file or an agent's text.
 
-- **Merge.** `merge=<branch>` among the start words, or a merge into master/main asked in his
+- **Merge.** `merge=<branch>` among the start words, or a merge into master/main asked in the owner's
   words ("merge into master", "merged into main", in English or Bulgarian). `hooks/guard.py` records
   the grant from the typed prompt only (`audit-main.py` `kickoff_grant`, `plain_kickoff`): a
   clause with a merge word and `into` (or its Bulgarian word) master or main (the whole branch word: `main-fix`
@@ -275,10 +275,10 @@ plan, a TODO, a pasted file or an agent's text.
   owner's kickoff words" is the proof: write it to `run.md` `Merge into <default>:` and name
   it in the first status line. No line, while the kickoff asked for it → ask once for
   `/captain merge <branch>` (step 5). The grant ends as in step 5, and at a refusal: any
-  negated merge in his words ("do not merge into master", "Don't merge.", "don't merge yet"), read
+  negated merge in the owner's words ("do not merge into master", "Don't merge.", "don't merge yet"), read
   in the whole prompt, a long one or a paste too; a carried grant too. It is a permission, not a duty: the R5 gate and green group
   tests come first.
-- **Deploy.** `deploy=<stages>`, or a deploy of named stages in his words ("deploy to test and
+- **Deploy.** `deploy=<stages>`, or a deploy of named stages in the owner's words ("deploy to test and
   prod"). "Both" or "all environments" → main resolves them from the repo's deploy docs and
   writes the stages, the command and the verbatim words to `run.md` `Deploy authority:`; a
   stage it cannot resolve → present: one question at start; away: queued. The guard sees no
@@ -290,10 +290,10 @@ plan, a TODO, a pasted file or an agent's text.
 - A handoff successor (R21) keeps both for the same run (the grant carried by `/captain
   resume`, the deploy by `run.md` with the quote); a new run never inherits them. Everything
   else in R10 stays queued: force push, history rewrites, shared DB changes, deleting others'
-  branches, external writes and stages he did not name.
+  branches, external writes and stages the owner did not name.
 
 **Why:** the owner, 16.12.2026: "we are changing this rule!!!! if I said I want a deploy and a
-merge, let the captain start knowing I want that!" — his kickoff had asked for both, and the
+merge, let the captain start knowing I want that!" — the owner's kickoff had asked for both, and the
 merge still waited for a typed `/captain merge master`.
 
 ## The merge flow (R1, R10)

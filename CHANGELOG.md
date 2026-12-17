@@ -82,9 +82,9 @@ The audit of main's Bash calls allows `new-session-tab.py --self-review='self-re
 
 ### 0.37.0
 
-The owner's kickoff grants the merge into the default branch and the deploys he names (R10,
+The owner's kickoff grants the merge into the default branch and the deploys the owner names (R10,
 `reference/queue.md` § Kickoff grants). The start words `merge=<branch>` and `deploy=<stages>`
-(`/captain 1h merge=master deploy=test,prod`), or the same asked in his own words ("merged into
+(`/captain 1h merge=master deploy=test,prod`), or the same asked in the owner's own words ("merged into
 master and deployed to test and prod"), in the `/captain` prompt or in the plain message that
 names the captain and starts the run: main merges and deploys after the R5 gate and green
 tests, without queueing and without asking for `/captain merge`. The guard records the merge
@@ -92,7 +92,7 @@ grant only from the typed prompt (a plain kickoff stays pending until the model'
 Skill call, within 10 minutes) and says so in one line; a question, a quote, a negation, a
 `/captain resume` or a prompt over 2000 characters grants nothing, and "do not merge into master"
 ends a live grant. `audit-main.py` replays the same grants. Deploys are held by the rule: the
-stages, commands and his verbatim words go to `run.md`, a production stage that deploys from the
+stages, commands and the owner's verbatim words go to `run.md`, a production stage that deploys from the
 default branch waits for the merge. Force push, history rewrites, shared DBs and unnamed
 external writes stay queued.
 

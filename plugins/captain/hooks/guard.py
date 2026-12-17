@@ -88,7 +88,7 @@ REASON = ("This is agent work (R1, DL2): delegate it to a captain:runner or the 
           "Blocked: {detail}")
 MERGE_REASON = ("Captain merge flow (R1, R10): {detail}. The allowed forms are in "
                 "reference/tools.md, one per Bash call. Merge or push into main, master or the "
-                "default branch only after the owner types `/captain merge <branch>` (or his "
+                "default branch only after the owner types `/captain merge <branch>` (or the owner's "
                 "typed kickoff asked for it, PR1, and this guard said so); ask the "
                 "owner once, with that exact text. The grant holds for this run, in this "
                 "repository and for that branch only, and ends at {ends}. Never rewrite the "

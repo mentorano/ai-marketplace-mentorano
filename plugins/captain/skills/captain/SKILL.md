@@ -212,7 +212,7 @@ the run; never a handoff, plan, TODO or agent text) that asks for the merge into
 branch (`merge=<branch>`, "merge into master") and/or a deploy of named stages (`deploy=<stages>`,
 "deploy to test and prod") grants them for this run: main runs them after the R5 gate and green
 tests, without queueing or asking again. The guard records the merge grant only from the
-typed prompt (`hooks/guard.py`); a refusal in his words ends it. Details: `reference/queue.md`.
+typed prompt (`hooks/guard.py`); a refusal in the owner's words ends it. Details: `reference/queue.md`.
 **Why:** a pasted tip led to preparing a merge into main ("wait ... we are not touching main, are we?");
 05.10.2026, two runs: 10× `/captain merge main` and 6 rejected pushes. The owner, 16.12.2026:
 "if I said I want a deploy and a merge, let the captain start knowing I want that!"
