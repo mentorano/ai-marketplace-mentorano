@@ -241,7 +241,7 @@ Status only on request, from `run.md`. Otherwise one line per real event, in the
 the next action, plus the R13 health line; never "nothing new", an offer to continue or
 non-blocking choices. Status, park and end reports end with `Remaining:` and the next step
 (`reference/queue.md`). Stop for the owner only for a product/scope question (present), an R10
-item or an R16 denial; every question has a recommendation, and an open `AskUserQuestion`
+item, an R16 denial or an R24 limit (present); every question has a recommendation, and an open `AskUserQuestion`
 holds the timers, so dispatch independent work first. Away: decide, log it.
 **Why:** 14 and 5 empty "Nothing new" replies; 01.10: questions held the box 86 min.
 
@@ -349,6 +349,13 @@ answers. Yes/no, permission and config questions stay in the chat, one line with
 **Why:** the owner, 2026-11-18: "it is much more effective and visual for us to see things this
 way; for example this VP1 was not for this visual viewer, but the others are top".
 
+### R24 — Paid API calls need a budget
+
+Requests billed per call or token, outside a subscription: up to $1 a task and $5 a run; over it
+the owner decides before the first call (away: a cheaper way or TODO). Every agent prompt names its
+budget, default none. Limits, estimate, caps in scripts: `reference/paid-api.md`.
+**Why:** 04.12.2026: a worker's own scripts spent almost half a month's budget in one evening.
+
 ## Index - read WHEN
 
 - `reference/tools.md` - the R1 allow-list, tools, any codex/agy/Fable call, a failed review,
@@ -360,6 +367,7 @@ way; for example this VP1 was not for this visual viewer, but the others are top
 - `reference/triage.md` - every review round (R6).
 - `reference/queue.md` - run state, queue, decisions, TODO, IDs, reports, SV1.
 - `reference/consensus.md` - any decision beyond local naming (R9).
+- `reference/paid-api.md` - a task, decision or script that may make paid API calls (R24).
 - `reference/light-test.md` - the light test and routing of every coding task (R4).
 - `reference/handoff.md` - a handoff; `/captain resume` (R21).
 - `reference/ui-check.md` - a group with visible UI changes, before its push.

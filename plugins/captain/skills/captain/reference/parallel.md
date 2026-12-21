@@ -32,6 +32,11 @@ start; a phase whose split waits is one placeholder row until it starts (`refere
 - `After`: the task it waits for and the concrete overlap or output, `After: ZDn — <what>`, or
   `-`.
 
+**Limits in the plan.** A limit that shapes the split ("local only", "the voice stays the same") carries
+the owner's words and their date, or the mark `assumption (agent)`. An assumption that closes a
+simpler way is asked (present). Away it stays when dropping it could lose or expose data, spend
+money or reach an external system; else it is dropped. Both are logged in `decisions.md`.
+
 **Rule.** Launch every task whose `After` is met at once, in the same turn. Serial work needs a
 reason in `After`. There is no fixed cap on parallel writers; the only limits are the resources
 under "What stays serial". A task whose `After` row merges starts in the turn of that merge.

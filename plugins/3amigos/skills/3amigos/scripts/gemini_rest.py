@@ -11,8 +11,10 @@ import time
 import urllib.error
 import urllib.request
 
+import cost_labels
 from capped import run_capped
 
+FEATURE = "3amigos"
 TOKEN_CAP = 15
 FINISH_REASONS = frozenset((  # the documented enum; any other value is logged as "unknown"
     "FINISH_REASON_UNSPECIFIED", "STOP", "MAX_TOKENS", "SAFETY", "RECITATION", "LANGUAGE", "OTHER",
@@ -87,9 +89,13 @@ def rest_url(st, model):
             f"/publishers/google/models/{model}:generateContent")
 
 
-def rest_body(prompt, effort):
-    return json.dumps({"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                       "generationConfig": {"thinkingConfig": {"thinkingLevel": effort.upper()}}}).encode()
+def rest_body(st):
+    """The request; only Vertex gets the cost labels, the Gemini API (a key) has no such field."""
+    body = {"contents": [{"role": "user", "parts": [{"text": st["prompt"]}]}],
+            "generationConfig": {"thinkingConfig": {"thinkingLevel": st["effort"].upper()}}}
+    if st["fallback"] == "vertex":
+        body["labels"] = cost_labels.vertex_labels(FEATURE)
+    return json.dumps(body).encode()
 
 
 def post(req, timeout, holder):
@@ -131,11 +137,11 @@ def rest_hop(st, model, budget):
     header, value, why = credential(st, end)
     if why:
         return None, why
+    req = urllib.request.Request(rest_url(st, model), data=rest_body(st),
+                                 headers={"Content-Type": "application/json", header: value}, method="POST")
     left = end - time.monotonic()
     if left <= 0:
         return None, "deadline"
-    req = urllib.request.Request(rest_url(st, model), data=rest_body(st["prompt"], st["effort"]),
-                                 headers={"Content-Type": "application/json", header: value}, method="POST")
     holder = {}
     worker = threading.Thread(target=post, args=(req, left, holder), daemon=True)
     worker.start()

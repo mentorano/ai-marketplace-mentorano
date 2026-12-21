@@ -72,6 +72,9 @@ These were verified on 2026-11-18 with agy 1.5.11.
 - **Vertex:** REST `generateContent` on `aiplatform.googleapis.com` (location `global`) or
   `aiplatform.<location>.rep.googleapis.com`. The token comes from
   `gcloud auth application-default print-access-token`, then `gcloud auth print-access-token`.
+  The body carries cost labels for Cloud Billing: `app` (the repository's name in its `origin` URL, else the main
+  checkout's folder, else `unknown`), `feature` (`3amigos`), `env` (`dev`) and `user` (the login name on the
+  computer). The key path sends none: the Gemini API has no labels.
 - **Key:** REST `generateContent` on `generativelanguage.googleapis.com` with the
   `x-goog-api-key` header. The key comes from the variable named by `key_env`, then from the
   file named by `key_dotenv`. This path is not called for real yet.

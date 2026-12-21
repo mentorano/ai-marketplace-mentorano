@@ -43,6 +43,7 @@ def load(name):
 tts = load("tts")
 transcribe = load("transcribe")
 NUMPY = tts.np is not None
+LABELS = {"app": "web-shop", "feature": "narrated-video", "env": "dev", "user": "jane"}
 NO_NUMPY = "numpy is not installed; the pitch picker and the full runs need it"
 
 
@@ -93,6 +94,15 @@ def env(**values):
     clean = {k: v for k, v in os.environ.items() if k not in ("GEMINI_API_KEY", "GOOGLE_CLOUD_PROJECT")}
     clean.update(values)
     return mock.patch.dict(os.environ, clean, clear=True)
+
+
+@contextlib.contextmanager
+def vertex_login():
+    """A Vertex token with no google-auth, and cost labels that do not depend on this checkout or user."""
+    creds = mock.Mock(spec=["token"], token="tok")
+    with mock.patch.object(tts, "refreshed_credentials", return_value=creds), \
+            mock.patch.object(tts.cost_labels, "vertex_labels", side_effect=lambda f: {**LABELS, "feature": f}):
+        yield
 
 
 def exit_code(fn, *args):
@@ -299,8 +309,7 @@ class InteractionsTest(unittest.TestCase):
 
     @unittest.skipUnless(NUMPY, NO_NUMPY)
     def test_vertex_ignores_the_flag(self):
-        creds = mock.Mock(spec=["token"], token="tok")
-        with mock.patch.object(tts, "refreshed_credentials", return_value=creds):
+        with vertex_login():
             rec, line, _ = self.run_main("--backend", "vertex", "--gemini-transport", "interactions", "--project", "p",
                                          answer=audio_answer(b"\0\0" * 240), GEMINI_API_KEY=KEY)
         req = rec.requests[0]
@@ -310,6 +319,15 @@ class InteractionsTest(unittest.TestCase):
         self.assertIsNone(req.get_header("X-goog-api-key"))
         self.assertIn("contents", json.loads(req.data))
         self.assertIn("temperature=0.3 seed=1", line)
+
+    @unittest.skipUnless(NUMPY, NO_NUMPY)
+    def test_every_vertex_take_carries_the_cost_labels(self):
+        with vertex_login():
+            rec, _, _ = self.run_main("--backend", "vertex", "--project", "p", "--style", "calm", "--takes", "2",
+                                      answer=audio_answer(b"\0\0" * 240))
+        bodies = [json.loads(r.data) for r in rec.requests]
+        self.assertEqual([b.pop("labels", None) for b in bodies], [LABELS, LABELS])
+        self.assertIn(tts.request_body(self.src.read_text(), "calm", tts.generation_config("Algieba", 0.3, 1)), bodies)
 
     def test_parses_l16_and_wav(self):
         data, mime = tts.parse_interaction_audio(interaction_answer(b"\1\0\2\0"))
@@ -793,6 +811,18 @@ class TranscribeTest(unittest.TestCase):
         self.assertRegex(stdout.getvalue().strip(), r"^c1a: f0=2\d\d Hz \(\+1\d\.\d st\) tail=-?\d+ dB \| hello there$")
         self.assertEqual(rec.requests[0].get_header("X-goog-api-key"), KEY)
         self.assertNotIn(KEY, rec.requests[0].full_url)
+        self.assertNotIn("labels", json.loads(rec.requests[0].data))  # the Gemini API refuses them
+
+    @unittest.skipUnless(NUMPY, NO_NUMPY)
+    def test_a_vertex_transcription_carries_the_cost_labels(self):
+        wav = Path(tempfile.mkdtemp()) / "c1a.wav"
+        tts.write_wav(wav, sine_pcm(240.0))
+        rec = Recorder({"candidates": [{"content": {"parts": [{"text": "hello"}]}}]})
+        with env(), vertex_login(), mock.patch("urllib.request.urlopen", rec), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            transcribe.main(["--backend", "vertex", "--project", "p", str(wav)])
+        self.assertEqual(json.loads(rec.requests[0].data), {"labels": LABELS,
+                                                            **transcribe.request_body(wav.read_bytes(), "en-US")})
 
 
 

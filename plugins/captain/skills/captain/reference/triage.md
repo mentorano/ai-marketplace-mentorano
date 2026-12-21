@@ -214,7 +214,8 @@ These rules key on evidence, never on a label.
   mode when the time covers it (the trap, above); the re-review bound stays 3, or 5 only after
   the review-bound panel (When the loop stops, below).
 - **TP6 One concrete reason per entry.** Exactly one of: owner decision, production or an
-  external system, out of the task's scope, the review bound, or a time cut with its numbers.
+  external system, out of the task's scope, the review bound, a time cut with its numbers, or the
+  paid API limit with its numbers (R24).
   Entry formats: `reference/queue.md`. The end report lists every new entry with its reason.
 - **TP7 Stale availability evidence.** When only stale availability evidence blocks work (e.g.
   a usage limit seen in an earlier phase), make one real attempt at the next operation and

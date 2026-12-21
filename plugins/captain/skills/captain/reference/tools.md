@@ -182,7 +182,8 @@ agent, not a tool, and has no key: it is always available.
   `run.md` records `Codex: off in config`.
 - Full consensus voters are the 3amigos panel main picks per decision class (`--panel`;
   technical `opus,codex,gemini`, product `codex,gemini,fable`: `reference/consensus.md`) minus
-  Codex when it is off; `agy: false` only adds `--no-agy`, and Gemini runs on its fallback.
+  Codex when it is off; `agy: false` only adds `--no-agy`, and Gemini runs on its fallback
+  (no room for it in the run's paid sum: `codex,opus,fable`, R24).
   Elsewhere consensus voters are only the available tools plus the Fable and Opus voters; the
   mini-consensus chain skips a missing tool (`reference/consensus.md`).
 - A tool set to `true` that fails at run time is handled by its failure rules below.

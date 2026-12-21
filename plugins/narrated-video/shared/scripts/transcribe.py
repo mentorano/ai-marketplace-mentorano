@@ -57,11 +57,12 @@ def main(argv=None):
     _, voice_f0 = tts.load_lexicon(a.lexicon)
     ref = a.target_f0 or voice_f0.get(a.voice)
     url, headers = tts.connect(backend, a.model, a.project, a.location)
+    cost = tts.cost_fields(backend)
     for w in a.wavs:
         data = Path(w).read_bytes()
         # The pitch and tail measures assume 24 kHz mono s16; any other wav is converted first.
         pcm = tts.to_pcm(data, "audio/wav")
-        text = tts.send(url, headers, request_body(data, a.language), tts.parse_text, TIMEOUT)
+        text = tts.send(url, headers, {**request_body(data, a.language), **cost}, tts.parse_text, TIMEOUT)
         print(f"{Path(w).stem}: {pitch_field(tts.take_f0(pcm), ref)} tail={tail_db(pcm):.0f} dB | {text}")
 
 

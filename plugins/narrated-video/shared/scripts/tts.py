@@ -2,7 +2,8 @@
 """Gemini TTS through REST, on the Gemini API (API key) or on Vertex AI (service account or ADC).
 
 Zero-dependency REST keeps the request contract visible: the style goes in speech_metadata, never in the text.
-The Gemini API speaks through the Interactions API by default; --gemini-transport generate uses :generateContent, the same request as Vertex.
+The Gemini API speaks through the Interactions API by default; --gemini-transport generate uses :generateContent,
+the same request as Vertex without its cost labels.
 
 Usage: tts.py <in.txt> <out.wav> [--backend auto|gemini|vertex] [--gemini-transport interactions|generate]
               [--model ID] [--voice NAME]
@@ -48,6 +49,7 @@ HERE = str(Path(__file__).resolve().parent)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import bg_stress  # noqa: E402  (stdlib only; referenced as bg_stress.X at call time, so tests can patch it)
+import cost_labels  # noqa: E402  (a sibling module: it needs HERE on sys.path)
 
 try:
     import numpy as np
@@ -55,6 +57,7 @@ except ImportError:  # the pure parts (request, parsing, picker) work without it
     np = None
 
 MODEL = "gemini-3.8-flash-tts"
+FEATURE = "narrated-video"
 VOICE = "Algieba"
 LANGUAGE = "en-US"
 # gemini-3.8-flash-tts exists only in global on Vertex; us-central1 answers 404.
@@ -166,7 +169,7 @@ def check_credentials(backend):
 
 
 def endpoint(backend, model, project, location, token=None, transport="generate"):
-    """URL and headers of one backend; with transport generate the body and the answer are the same for both."""
+    """URL and headers of one backend; with transport generate both take one body (Vertex adds cost_fields)."""
     headers = {"Content-Type": "application/json"}
     if backend == "gemini":
         headers["x-goog-api-key"] = api_key()
@@ -209,6 +212,11 @@ def interaction_body(model, text, style, voice):
     content = {"type": "text", "text": text, "annotations": [{"type": "speech_metadata", "style": style}]}
     return {"model": model, "input": [{"type": "user_input", "content": [content]}],
             "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": voice}]}}
+
+
+def cost_fields(backend):
+    """The body fields that tell Cloud Billing who pays; none for the Gemini API, which has no labels."""
+    return {"labels": cost_labels.vertex_labels(FEATURE)} if backend == "vertex" else {}
 
 
 def load_lexicon(path):
@@ -594,8 +602,9 @@ def main(argv=None):
     url, headers = connect(backend, a.model, a.project, a.location, transport)
     if graves:
         print(f"note: {graves_note(graves)}", file=sys.stderr)
-    pcm, takes = best_take(lambda body: to_pcm(*send(url, headers, body, parse)), a, text, spoken, voice_f0,
-                           transport, said)
+    cost = cost_fields(backend)
+    pcm, takes = best_take(lambda body: to_pcm(*send(url, headers, {**body, **cost}, parse)), a, text, spoken,
+                           voice_f0, transport, said)
     # The picker has measured the raw takes; the chain runs once, on the kept one.
     d = write_wav(a.outfile, post_process(pcm, chain), POST_RATE) if chain else write_wav(a.outfile, pcm)
     print(log_line(a.outfile, backend, a, a.location, takes, d, len(text), time.time() - t, transport,

@@ -13,7 +13,7 @@
       "name": "3amigos",
       "source": "./plugins/3amigos",
       "description": "A one-round panel of three independent experts from a pool of four (Codex, Gemini, a Claude Opus agent and a Claude Fable agent; the default panel is Codex, Gemini and Fable) that answer the same brainstorm or triage task as JSON, merged by one non-voting Opus synthesizer by majority and agreement. A voter that fails or misses its deadline is replaced by a Fable stand-in with its own framing. 3amigos-setup chooses the panel, the Gemini fallback, the Codex and Gemini models and the effort of each voter, per user and per project, and tests the choice.",
-      "version": "0.9.1",
+      "version": "0.10.0",
       "license": "MIT",
       "author": {
         "name": "Joanna Seymenarova",
@@ -70,7 +70,7 @@
       "name": "captain",
       "source": "./plugins/captain",
       "description": "A coordinator for coding runs, with a time box only when the owner names one, shared as a team plugin — one main session that coordinates background subagents in git worktrees and does the light work (reads, git inspection, notes) itself, with Codex reviews first (Opus when Codex is not installed), a 15-minute health check, and destructive or outward actions queued for the user at the end of the run. Run /captain:captain-setup once first to choose notifications and quiet hours. Code and functionality only; not for production, devops or external writes beyond listed dev targets and the merge and deploys the owner's kickoff asks for.",
-      "version": "0.38.0",
+      "version": "0.39.0",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",
@@ -153,7 +153,7 @@
       "name": "narrated-video",
       "source": "./plugins/narrated-video",
       "description": "Narrated videos of web apps and games with a synthetic voice-over, in three skills. tutorial-video: step-by-step tutorials, demos and walkthroughs; Playwright records the app while it waits for each line, ffmpeg assembles chapters, title cards, subtitles and an optional teaser. pitch-video: concept, pitch, presentation, trailer and explainer videos; the voice is drafted and timed first, then slides, recordings of the app with its own sound, motion scenes and stills are fitted to it, with one or two narrators, the app's sound ducked under the voice, a music bed, burned-in captions and a size budget. Gemini TTS speaks (Gemini API key or Vertex AI). Bulgarian lines get stress marks first, from the bgm-stress plugin's local model or a bg-stress server. video-review: a local web page to watch a video and leave comments at a time, a range, a drawn frame or an element of a pitch or tutorial video, stored in one JSON file for an agent, which rebuilds the video as a new version when the owner asks. Carries the lessons for stable TTS pitch and tempo, pronunciation, cut-off lines, rate limits, ducking and audio sync.",
-      "version": "0.10.1",
+      "version": "0.11.0",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",

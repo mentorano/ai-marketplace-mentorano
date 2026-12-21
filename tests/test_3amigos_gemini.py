@@ -673,6 +673,16 @@ class GeminiChainTest(unittest.TestCase):
         self.assertNotIn("thinking_budget", json.dumps(req["body"]))
         self.assertNotIn("thinkingBudget", json.dumps(req["body"]))
 
+    def test_every_vertex_request_carries_the_cost_labels(self):
+        self.http(**{CARBON: "404"})
+        self.run_panel("--no-agy")
+        labels = [e["body"].get("labels") for e in self.events("http")]
+        self.assertEqual(len(labels), 2)
+        self.assertEqual(labels[0], labels[1])
+        self.assertEqual({k: v for k, v in labels[0].items() if k != "user"},
+                         {"app": "unknown", "feature": "3amigos", "env": "dev"})  # the run's cwd is no git repo
+        self.assertRegex(labels[0]["user"], r"^[a-z0-9_-]{1,63}$")
+
     def test_404_on_the_last_hop_is_no_access(self):
         self.http(**{CARBON: "404", ARGON: "404"})
         line = self.run_panel("--no-agy")
@@ -774,6 +784,7 @@ class GeminiChainTest(unittest.TestCase):
         req = self.events("http")[0]
         self.assertEqual(req["path"], f"/v1beta/models/{CARBON}:generateContent")
         self.assertEqual(req["headers"]["x-goog-api-key"], KEY)
+        self.assertEqual(sorted(req["body"]), ["contents", "generationConfig"])  # the Gemini API refuses labels
         self.assert_secret_nowhere(KEY)
 
     def test_key_from_dotenv_works_and_its_other_lines_reach_nothing(self):

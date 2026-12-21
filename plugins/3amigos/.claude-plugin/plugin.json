@@ -1,7 +1,7 @@
 {
   "name": "3amigos",
   "description": "A one-round panel of three independent experts from a pool of four (Codex, Gemini, a Claude Opus agent and a Claude Fable agent; the default panel is Codex, Gemini and Fable) that answer the same brainstorm or triage task as JSON, merged by one non-voting Opus synthesizer by majority and agreement. A voter that fails or misses its deadline is replaced by a Fable stand-in with its own framing. 3amigos-setup chooses the panel, the Gemini fallback, the Codex and Gemini models and the effort of each voter, per user and per project, and tests the choice.",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "license": "MIT",
   "author": {
     "name": "Joanna Seymenarova",

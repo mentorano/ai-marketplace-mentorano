@@ -43,8 +43,8 @@ Other languages are never stressed.
   -25.1 dB with the style "Whisper very slowly, with long pauses between words." So the style
   field is applied and is not read aloud.
 - **Gemini API** (`generativelanguage.googleapis.com`, API key): `--gemini-transport
-  interactions` (default) posts to `/v1beta/interactions`. `--gemini-transport generate` posts the Vertex body
-  to `:generateContent`. Both are covered by unit tests of URL, header, body and answer
+  interactions` (default) posts to `/v1beta/interactions`. `--gemini-transport generate` posts the Vertex body,
+  without its cost labels, to `:generateContent`. Both are covered by unit tests of URL, header, body and answer
   parsing, and neither has been run live with this plugin yet. Vertex ignores the flag.
 - On the Interactions transport, `tts.py` sends no temperature and no seed. The log prints
   `temperature=- seed=-`, takes are labelled `take N`, and a stderr note says so on every
@@ -101,8 +101,9 @@ through `:generateContent`. By ear, the voice is the same on both.
 
 ## Request
 
-Vertex AI and `--gemini-transport generate` send the same body; only the URL and the auth
-header differ. The default Gemini API transport sends the Interactions body below.
+Vertex AI and `--gemini-transport generate` send the same body, plus the
+[cost labels](#cost-labels-vertex-ai) on Vertex; the URL and the auth header differ too. The
+default Gemini API transport sends the Interactions body below.
 
 - Vertex AI: `POST https://aiplatform.googleapis.com/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent`,
   header `Authorization: Bearer <token>`.
@@ -135,6 +136,22 @@ header differ. The default Gemini API transport sends the Interactions body belo
   ```
   The answer is in `steps[0].content[0]` (`data`, `mime_type`): wav or raw L16 at 24 kHz.
   `tts.py` takes the first audio item of any step. This body has no temperature or seed.
+
+## Cost labels (Vertex AI)
+
+`tts.py` and `transcribe.py` add `labels` next to `contents` in every Vertex request, and Cloud Billing can split the
+spend by them:
+
+```json
+"labels": {"app": "web-shop", "feature": "narrated-video", "env": "dev", "user": "jane"}
+```
+
+- `app` is the git repository of the current directory: its name in the `origin` URL, else the folder of the main
+  checkout (never a worktree's), else `unknown`. So run the scripts from the project the video is for.
+- `user` is the login name on the computer. The labels go only to the Cloud project that pays for the call.
+- Google accepts lowercase letters, digits, `-` and `_`, at most 63 characters, and at most 1000 different values per key
+  for a whole billing account. So no value may be a date, a run, a file or a line id.
+- The Gemini API (an API key) has no labels, so none are sent there.
 
 ## What the model reads aloud
 

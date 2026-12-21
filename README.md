@@ -187,7 +187,8 @@ How to use it:
 Each status and end report ends with a `Remaining:` list that says what waits on
 you (`[waits on you]`) and what is only information (`[info]`). Visible work goes to
 a local review page (`utils:review-page`), and hard decisions go to a 3amigos
-panel. The plugin ships four agent types: `captain:worker`, `captain:deep`,
+panel. An API billed per request has a budget: over $1 a task or $5 a run the captain
+asks you first. The plugin ships four agent types: `captain:worker`, `captain:deep`,
 `captain:light-coder` and `captain:runner`. The hook `hooks/guard.py` keeps the
 main session from doing agent work while captain mode is on. See
 [`plugins/captain/skills/captain/SKILL.md`](plugins/captain/skills/captain/SKILL.md).
@@ -344,7 +345,7 @@ real model through `uv` that skips when `uv` is not installed.
 The new-session-tab suite runs `new-session-tab.py` against stub `supacode`,
 `cmux` and `claude` binaries, so it opens no tab.
 The captain suite checks the skill's text — every rule
-R1–R23 with its `Why:` line, the budget of `SKILL.md`, the required CLI
+R1–R24 with its `Why:` line, the budget of `SKILL.md`, the required CLI
 strings and forbidden flags in the reference files, the web-search line in every
 review prompt — and runs `audit-main.py` over small synthetic transcripts.
 Those checks prove the text is there, not that the model follows it.

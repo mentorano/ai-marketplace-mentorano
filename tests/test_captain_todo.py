@@ -76,7 +76,7 @@ class TodoSectionTest(unittest.TestCase):
                 "one fresh writer with a new hypothesis in every mode",
                 "the re-review bound stays 3, or 5 only after the review-bound panel",
                 "owner decision, production or an external system, out of the task's scope, "
-                "the review bound, or a time cut with its numbers",
+                "the review bound, a time cut with its numbers, or the paid API limit with its numbers (R24)",
                 "make one real attempt at the next operation",
                 "No start-up quota probe (R15), no probe loops",
                 "never hold a reviewed merge; the R17 agent consolidates them at the end"):
@@ -142,7 +142,7 @@ class QueueTodoReasonsTest(unittest.TestCase):
         self.assertIn("<reason: owner decision | production or external system: <name> | "
                       "out of the task's scope | review bound (3 re-reviews) | review bound (5 re-reviews) "
                       "| does not fit: "
-                      "needs ~<N> min, <M> min to hard end>", body)
+                      "needs ~<N> min, <M> min to hard end | over the paid API limit: needs ~$<n>, $<m> left>", body)
         self.assertIn("Exactly one reason from this closed list (TP6", body)
         self.assertIn("No reason from the list → no TODO entry.", body)
         self.assertNotIn("| ...>", body)

@@ -37,9 +37,10 @@ SETUP_MD = SETUP_DIR / "SKILL.md"
 NOTIFY_TMPL = SETUP_DIR / "notify.sh.tmpl"
 # Approximate budget after the official guidance (SKILL.md under 500 lines, under ~5k tokens);
 # 22,500 characters stands in for ~5k tokens (raised for R22, 2026-10-30; to 23,500 for R23,
-# the owner review page, 2026-11-18; to 24,500 for the R10 kickoff grants, 2026-12-16).
+# the owner review page, 2026-11-18; to 24,500 for the R10 kickoff grants, 2026-12-16; to 25,200
+# for the R24 paid API budget, 2026-12-17).
 SKILL_MAX_LINES = 500
-SKILL_MAX_CHARS = 24_500
+SKILL_MAX_CHARS = 25_200
 # a plain prompt that names the captain (the model then calls the skill), typing slips included
 PLAIN_KICKOFF = ("продължи feature-x, пусни и e2e тестовете, работи с капитан скила, накрая искам "
                  "всичко мържанот в мастър и деплойнато на test")
@@ -149,7 +150,7 @@ class SkillMdTest(unittest.TestCase):
                 # a rule section ends at the next heading of any level
                 body = re.split(r"(?m)^#{1,3} ", body[len(head):], maxsplit=1)[0]
                 found[int(match.group(1))] = body
-        self.assertEqual(sorted(found), list(range(1, 24)), "SKILL.md must have ### R1 .. ### R23")
+        self.assertEqual(sorted(found), list(range(1, 25)), "SKILL.md must have ### R1 .. ### R24")
         for number, body in found.items():
             # the section ends with a line starting **Why:** (it may wrap, but no new paragraph)
             lines = [line.strip() for line in body.strip().splitlines()]
@@ -2541,6 +2542,123 @@ class ConsensusTextTest(unittest.TestCase):
         self.assertIn("that passes `panel.py --check`; fallback without 3amigos", text)
 
 
+class PaidApiTextTest(unittest.TestCase):
+    """A request billed per call needs a budget before it is sent, in the main session and in every agent."""
+
+    REFERENCE = SKILL_DIR / "reference"
+    PAID_MD = REFERENCE / "paid-api.md"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(read_text(path).split())
+
+    def assert_all_in(self, needles, text):
+        for needle in needles:
+            with self.subTest(needle=needle):
+                self.assertIn(needle, text)
+
+    def test_the_rule_is_in_the_skill_with_its_limits_and_its_index_line(self):
+        text = self.flat(SKILL_MD)
+        self.assertIn("### R24 — Paid API calls need a budget", text)
+        self.assert_all_in(("$1 a task", "$5 a run", "default none", "`reference/paid-api.md` - "), text)
+
+    def test_the_limits_are_the_same_wherever_they_are_named(self):
+        for path in (SKILL_MD, self.PAID_MD):
+            with self.subTest(path=path.name):
+                text = self.flat(path)
+                self.assertEqual({"$1"}, set(re.findall(r"(\$\d+) a task", text)))
+                self.assertEqual({"$5"}, set(re.findall(r"(\$\d+) a run", text)))
+
+    def test_paid_is_what_a_subscription_does_not_cover(self):
+        self.assert_all_in(("billed per request or token", "Not paid: Claude Code and its agents, Codex CLI, `agy`"),
+                           self.flat(self.PAID_MD))
+
+    def test_the_estimate_is_measured_on_a_few_calls(self):
+        self.assert_all_in(("3–5 calls", "`usageMetadata`", "requests × price", "retries"), self.flat(self.PAID_MD))
+
+    def test_over_the_limit_the_owner_decides_and_away_never_spends_more(self):
+        self.assert_all_in(("Present: ask the owner", "goes on with independent work",
+                            "Away: one more panel, only with options inside the limits", "with no majority the cheapest",
+                            "There is no third panel, and away never spends over a limit",
+                            "→ TODO, reason `over the paid API limit`"), self.flat(self.PAID_MD))
+        self.assertIn("or an R24 limit (present)", self.flat(SKILL_MD))
+
+    def test_the_limit_is_an_allowed_reason_for_a_todo(self):
+        self.assertIn("or the paid API limit with its numbers (R24)", self.flat(self.REFERENCE / "triage.md"))
+        self.assertIn("| over the paid API limit: needs ~$<n>, $<m> left>", self.flat(self.REFERENCE / "queue.md"))
+
+    def test_the_second_panel_without_a_majority_takes_the_cheapest(self):
+        for name in ("paid-api.md", "consensus.md"):
+            with self.subTest(name=name):
+                self.assertRegex(self.flat(self.REFERENCE / name),
+                                 r"no majority (takes )?the cheapest [^.;]*, not the more reversible one")
+
+    def test_no_option_inside_the_limits_needs_no_panel(self):
+        self.assertIn("No such option exists → no panel: the owner is asked, or away → TODO", self.flat(self.PAID_MD))
+
+    def test_a_budget_counts_in_full_until_the_agent_reports(self):
+        self.assert_all_in(("Main writes a task's whole budget there when it gives it",
+                            "lost before its report counts as its whole budget"), self.flat(self.PAID_MD))
+        self.assertIn("A handoff inside the run keeps the table", self.flat(self.REFERENCE / "queue.md"))
+
+    def test_the_gemini_fallback_of_a_panel_has_a_budget_and_is_counted(self):
+        self.assert_all_in(("books a flat $0.50", "main runs the panel `codex,opus,fable` instead"), self.flat(self.PAID_MD))
+        prompts = self.flat(PROMPTS_MD)
+        self.assertIn("Paid API budget (R24): <the fallback of the Gemini voter only, booked at $0.50", prompts)
+        pattern = re.search(r"grep -cE '([^']+)' '<dir>/gemini.log'", prompts).group(1)
+        for backend in ("vertex", "key"):
+            self.assertRegex(f"11:59:06 hop 2 {backend} gemini-4-neon budget 54s -> bad-json", pattern)
+        self.assertIn("`Paid API: <count> × Gemini fallback, booked at $0.50`", prompts)
+        self.assertIn("no room for the Gemini fallback (R24, `reference/paid-api.md`) → `codex,opus,fable`",
+                      self.flat(self.REFERENCE / "consensus.md"))
+        self.assertNotRegex("11:59:06 hop 1 agy gemini-4-neon budget 54s -> ok", pattern)
+
+    def test_a_script_stops_at_its_own_cap(self):
+        self.assert_all_in(("cap in dollars", "before every call", "parallel calls", "saves each result at once",
+                            "Nobody but the owner raises a cap", "After 3 paid attempts"), self.flat(self.PAID_MD))
+
+    def test_every_agent_refuses_a_paid_call_without_a_budget(self):
+        for path in sorted(AGENTS_DIR.glob("*.md")):
+            with self.subTest(agent=path.stem):
+                self.assertIn("No paid API call (billed per request or token) without a `Paid API budget` in your prompt",
+                              self.flat(path))
+
+    def test_the_agent_frame_carries_the_budget_and_the_spend_line(self):
+        text = self.flat(PROMPTS_MD)
+        self.assert_all_in(("Paid API budget (R24): <none | ", "Approved for this use only", "`Paid API: <requests> × <model>"),
+                           text)
+
+    def test_main_prices_a_decision_before_it_executes_it(self):
+        self.assertIn("Main prices every decision that leads to paid calls, a panel's pick too", self.flat(self.PAID_MD))
+
+    def test_a_panel_sees_the_price_of_each_option(self):
+        self.assertIn("reversibility, paid API cost) and lettered options", self.flat(PROMPTS_MD))
+        self.assertIn("at least one option inside the R24 limits", self.flat(self.REFERENCE / "consensus.md"))
+
+    def test_the_run_state_and_the_end_report_name_the_spend(self):
+        text = self.flat(self.REFERENCE / "queue.md")
+        self.assert_all_in(("## Paid API", "| Task | Model | Requests | ~USD |", "paid API spend by task and model"), text)
+
+    def test_a_constraint_without_the_owners_words_is_an_assumption(self):
+        self.assertIn("Owner constraints, verbatim, with the date", self.flat(PROMPTS_MD))
+        self.assertIn("`assumption (agent)`", self.flat(PROMPTS_MD))
+        self.assertIn("`assumption (agent)`", self.flat(self.REFERENCE / "handoff.md"))
+        self.assertIn("`assumption (agent)`; an assumption rules no option out, unless dropping it could lose or expose",
+                      self.flat(self.REFERENCE / "consensus.md"))
+        self.assert_all_in(("`assumption (agent)`", "Away it stays when dropping it could lose or expose data"),
+                           self.flat(self.REFERENCE / "parallel.md"))
+
+    def test_unclear_intent_is_asked_and_away_takes_the_cheapest_reversible_way(self):
+        self.assert_all_in(("**Unclear intent**", "present → ask. Away → no panel", "the cheapest reversible reading",
+                            "no paid experiment", "the end report say what was chosen, why, and on which assumption"),
+                           self.flat(self.REFERENCE / "consensus.md"))
+
+    def test_a_question_of_the_owner_gets_an_answer_not_a_project(self):
+        self.assert_all_in(("**A question is not a task.**", "gets a short answer", "at most 3 samples",
+                            "a study, a series of experiments or a paid call waits for their yes"),
+                           self.flat(self.REFERENCE / "consensus.md"))
+
+
 class GeminiPanelTextTest(unittest.TestCase):
     """Captain 0.29.0 (GV5): the 3amigos panel has a Gemini voter and is chosen by config."""
 
@@ -2552,10 +2670,10 @@ class GeminiPanelTextTest(unittest.TestCase):
 
     def test_versions_match(self):
         plugin = json.loads(read_text(PLUGIN_DIR / ".claude-plugin" / "plugin.json"))
-        self.assertEqual("0.38.0", plugin["version"])  # bumped when every Codex call moved to one model
+        self.assertEqual("0.39.0", plugin["version"])  # bumped when paid API calls got a budget
         manifest = json.loads(read_text(ROOT / ".claude-plugin" / "marketplace.json"))
         entry = next(p for p in manifest["plugins"] if p["name"] == "captain")
-        self.assertEqual("0.38.0", entry["version"])
+        self.assertEqual("0.39.0", entry["version"])
 
     def test_consensus_md_follows_the_effective_panel(self):
         text = self.flat(self.CONSENSUS_MD)

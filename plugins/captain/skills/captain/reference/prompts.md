@@ -135,8 +135,15 @@ House rules:
   only set or unset, never the value) and the repo's env files before you report it missing.
 - An artifact that exists: read it first and publish with its `url`; a new file path creates a
   second page.
-- Owner constraints from the kickoff, verbatim: <e.g. "the tests one after another"; the repo's
-  canonical test command with its env variables; or "none">.
+- Owner constraints, verbatim, with the date: <e.g. "the tests one after another"; the repo's
+  canonical test command with its env variables; or "none">. A limit that comes from a plan, a
+  handoff or an agent, with no words of the owner behind it, is marked `assumption (agent)`: it is
+  no ban, and when it closes the simplest way out, report that instead of working round it.
+- Paid API budget (R24): <none | $<n> for <use>, models <list>, at most <n> requests. Approved
+  for this use only>. None → no paid call, also from a script you write: stop and report the
+  estimate (requests, model, ~USD). With a budget: first 3–5 calls, as the budget allows, to measure the price; a cap in dollars in
+  the script, checked before every call, retries and parallel calls counted; each result saved at once; after 3 failed
+  attempts on one item propose another way. Full rule: '<skill root>/reference/paid-api.md'.
 - Owner feedback to fix: <'<abs run dir>/owner-review-<YYYYMMDD>.md' (the owner's text verbatim)
   and the screenshots it links, read both first; or "none">. Never the owner's words rewritten as rule codes.
 
@@ -155,6 +162,8 @@ report section with their own exact output contract, below); detail (full logs, 
 2. done, each item with evidence (log path + result line, commit sha), then the SV1 result
    on the same line: `self-review: <n> findings, <m> fixed, <k> rejected, <d> decisions` (or `no files`);
 3. not done; 4. files changed; 5. commits (sha); 6. processes left running;
+   after paid API calls (R24) also one line, not counted in the 8:
+   `Paid API: <requests> × <model>, ~$<sum> of $<budget>`, one part per model;
 7. decisions; 8. not confirmed (and where you looked).
 <only with "Project memory: on" in run.md (PK6):> Project memory: never create, edit or
 delete anything under `.agent-memory/` or `.claude/rules/project-memory/`; main decides what
@@ -617,7 +626,7 @@ task <one line>. Read only task.md and data.md in <dir>; never list or read any 
 there. Web search is allowed to check a fact about an external platform, library or tool
 against its official docs; stay within your time budget.
 DATA lists <N> decisions, each with its context, constraints (time box, scope,
-reversibility) and lettered options.
+reversibility, paid API cost) and lettered options.
 For EACH decision pick exactly one option letter. Prefer the safer, more reversible option
 when two are close. You have <budget> minutes.
 Return ONLY valid JSON, no markdown:
@@ -633,7 +642,7 @@ Fallback without 3amigos (`reference/consensus.md`), same text to every voter:
 Decision needed in <repo>: <question, one paragraph with context>.
 Web search is allowed to check a fact about an external platform, library or tool
 against its official docs; stay within your time budget.
-Constraints: <time box, scope, reversibility>.
+Constraints: <time box, scope, reversibility, paid API cost>.
 Options:
 A. <option>
 B. <option>
@@ -655,6 +664,7 @@ tally; do not vote yourself. Read only what the scripts print, <dir>/data.md and
 Panel dir: <dir>. Skill dir: <skill dir>.
 Park deadline (absolute): <HH:MM | none: no box>. Decisions: <N>. Panel: <a,b,c>.
 config: <yes | no>. Voter: <codex | gemini | config: yes → set in step 1>.
+Paid API budget (R24): <the fallback of the Gemini voter only, booked at $0.50 | none: no Gemini on the panel above>.
 Codex: <on | off in config | usage limit>. agy: <on | off in config | usage limit>.
 Pass --panel <a,b,c> above to every panel.py call except --check.
 1. config: yes → first, once for this panel: python3 '<skill dir>/scripts/panel.py' --show-config
@@ -671,6 +681,8 @@ Pass --panel <a,b,c> above to every panel.py call except --check.
    --deadline <min(600, park - 5 min) in s; 600 with no box> --require items=<N>
    Gemini only:
    - a status line with note "agy usage limit" goes into the report word for word;
+   - paid requests: grep -cE 'hop [0-9]+ (vertex|key) ' '<dir>/gemini.log'; over 0 → the report has
+     the line `Paid API: <count> × Gemini fallback, booked at $0.50`;
    - missing with backend agy: grep -c 'Eligibility check failed' '<dir>/gemini.log' (the count
      only, never the lines); over 0 → advice "agy is not logged in: open agy once and log in";
    - note "fallback auth failed" or why auth: advice by gemini.fallback of the config line:

@@ -182,7 +182,7 @@ the chat, following the `video-review` skill (it archives the old version first)
 - Report the voice and the model from the run log, never from memory.
 
 Backend status: the Vertex AI path was verified end to end on 2026-10-23. With an API key, `tts.py`
-speaks through the Gemini Interactions API by default (`--gemini-transport interactions`). `--gemini-transport generate` sends the Vertex request to `:generateContent` instead. Both are
+speaks through the Gemini Interactions API by default (`--gemini-transport interactions`). `--gemini-transport generate` sends the Vertex request, without its cost labels, to `:generateContent` instead. Both are
 unit-tested; neither has been run live with this plugin yet. The Interactions request carries no temperature or seed, so on that transport
 pitch stability rests on the takes picked by pitch (`--takes`). If it fails, see
 [tts.md](../../shared/reference/tts.md#gemini-api-key-path-what-to-check-first).

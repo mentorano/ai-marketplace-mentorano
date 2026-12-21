@@ -318,10 +318,12 @@ owner or by R6/TP6 is a `deferred` row here, its reason one of the R18 list.
 
 | ID | the owner's words, verbatim | status |
 |----|-----------------------------|--------|
-| <id> | "<…>" | `done <sha>` / `deferred to <phase/task>: <reason>` / `open` |
+| <id> | <date> "<…>" | `done <sha>` / `deferred to <phase/task>: <reason>` / `open` |
 
 ## 3. Rulings and owner answers
-- **<id> - <the owner's words, verbatim>.** <what it settled>.
+- **<id> - <the owner's words, verbatim>, <date>.** <what it settled>.
+A limit or an "accepted" choice with no words of the owner goes to §1, marked `assumption (agent)`,
+never here: the next session may question it.
 The owner's feedback (text verbatim, their screenshots copied into the run dir, never a temp or clipboard
 path): `<run dir>/owner-review-<YYYYMMDD>.md`. Link it; never rewrite those words into rule codes
 or summaries.

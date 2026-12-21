@@ -45,7 +45,7 @@ audio-video sync, length and tone. The measured numbers are kept, with the condi
 were measured under.
 
 Status: the Vertex AI path was verified end to end on 2026-10-23. With an API key, `tts.py`
-speaks through the Gemini Interactions API by default (`--gemini-transport interactions`). `--gemini-transport generate` sends the Vertex request to `:generateContent` instead. Both are
+speaks through the Gemini Interactions API by default (`--gemini-transport interactions`). `--gemini-transport generate` sends the Vertex request, without its cost labels, to `:generateContent` instead. Both are
 unit-tested; neither has been run live with this plugin yet. The Interactions request carries no temperature or seed, so on that transport
 pitch stability rests on the takes picked by pitch (`--takes`).
 
@@ -109,6 +109,10 @@ The location defaults to `global` (`--location` changes it); `gemini-3.8-flash-t
 used (`gcloud auth application-default login`). A service account key is preferred: an
 expired user ADC breaks TTS in the middle of a batch. The account needs permission to call
 Vertex AI models in the project.
+
+Every Vertex request carries cost labels, so the Cloud Billing report of your project can split the spend: `app` (the
+git repository you run in), `feature` (`narrated-video`), `env` (`dev`) and `user` (your login name on the computer).
+See [tts.md](shared/reference/tts.md#cost-labels-vertex-ai).
 
 Check before you generate anything; the check prints the credential type, never a key or a
 token:
@@ -280,7 +284,7 @@ CPU through `uv`. The stress cache records which source answered.
 | `shared/reference/languages.md` | pronunciation and language tuning, Bulgarian as the worked example |
 | `shared/reference/build-and-storage.md` | long films: one file per segment, media per segment, takes, stems, build keys, review per segment, lint; what the tools do today and what is kept by hand |
 | `shared/reference/review-rounds.md` | the review rounds of a long film: where a round's time goes, the owner's pass, the segment as the review unit, reviewing from frames, publishing a version |
-| `shared/scripts/` | `tts.py`, `transcribe.py`, `mix.py`, `bg_stress.py` with `stress_clients.py` and `stress_marks.py` (Bulgarian stress marks), `review_manifest.py` (the review manifest format), `requirements.txt` |
+| `shared/scripts/` | `tts.py`, `transcribe.py`, `mix.py`, `bg_stress.py` with `stress_clients.py` and `stress_marks.py` (Bulgarian stress marks), `cost_labels.py` (the cost labels of a Vertex request), `review_manifest.py` (the review manifest format), `requirements.txt` |
 | `shared/examples/` | `lexicon-bg.json` |
 
 ## Environment variables

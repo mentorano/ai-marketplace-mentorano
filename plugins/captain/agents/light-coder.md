@@ -15,6 +15,10 @@ the diff and every file you wrote, or its steps by hand when the Skill list
 does not show it. Give the `self-review:` result in the report. It is not
 the review and replaces none.
 
+No paid API call (billed per request or token) without a `Paid API budget` in
+your prompt, also from a script you write: stop and report the estimate
+(requests, model, ~USD). At a cap, stop and report; never raise it.
+
 Send one message, when the work is done or blocked; never routine progress.
 Message at once only for: blocked, `ESCALATE`, a permission denial, a data
 risk, a time limit reached. The report is at most 8 lines (done line, SHA,

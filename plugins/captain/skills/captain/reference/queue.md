@@ -173,6 +173,10 @@ completion notification: add the minutes from period start to `date` to `Minutes
 Every agent gets its row at launch, and every agent whose prompt creates a worktree passes
 its `Name` to `record-created.py --agent` (`reference/health.md`, Agent lifecycle).
 
+## Paid API
+| Task | Model | Requests | ~USD |
+|---|---|---|---|
+
 ## IDs
 | Letters | Area |
 |---|---|
@@ -186,6 +190,10 @@ its `Name` to `record-created.py --agent` (`reference/health.md`, Agent lifecycl
 |---|---|---|---|
 | MK1 | `<abs draft path>` — <why, verbatim> | w-auth ZD1 | open / accept → `<topic>.md` (new / edit / merged with MK3) / reject: <one-line reason> / not written: no time / not written: dirty .agent-memory |
 ```
+
+`## Paid API` (R24, `reference/paid-api.md`): a row with the whole budget when main gives it, replaced by
+one row per model from the agent's `Paid API:` line; its sum is the run's sum. A handoff inside
+the run keeps the table. No budget given → no section.
 
 `## Memory candidates` exists only with `Project memory: on`; `off` → no section, no memory
 step, today's `runs.jsonl` record.
@@ -490,7 +498,7 @@ review loop.
   | votes: Codex A, agy B, Fable A, Opus A | result: A (majority | no consensus) | reason: <...>
 - AR1 | tier: mini | scope: run | source: agent | <decision> | reason: <...> | rejected: <...> | second opinion: Codex agree
 - NS2 | scope: run | source: denial | <the denied call, one line> | to the owner as `!` commands (R16); no rule follows
-- RSH3 | scope: permanent | source: owner | "<the owner's words, verbatim>" | status: open / done <sha> / deferred to <phase/task>: <reason>
+- RSH3 | scope: permanent | source: owner | <date> "<the owner's words, verbatim>" | status: open / done <sha> / deferred to <phase/task>: <reason>
 - VR2 | scope cut | <subtask> → TODO.md | reason: does not fit: needs ~40 min, 25 min to hard end
 - VR3 | extension 1/3 | open: ZD3, ZD5
 - VR4 | time: strict — <reason from the kickoff wording> (away mode; present: shown with the plan)
@@ -534,7 +542,7 @@ The repo's existing TODO file (root `TODO.md` first, else `docs/plans/TODO.md`;
 one file only); none → create `TODO.md` in the root.
 
 ```markdown
-- **<ID>** <what> — deferred: <reason: owner decision | production or external system: <name> | out of the task's scope | review bound (3 re-reviews) | review bound (5 re-reviews) | does not fit: needs ~<N> min, <M> min to hard end> (<date>).
+- **<ID>** <what> — deferred: <reason: owner decision | production or external system: <name> | out of the task's scope | review bound (3 re-reviews) | review bound (5 re-reviews) | does not fit: needs ~<N> min, <M> min to hard end | over the paid API limit: needs ~$<n>, $<m> left> (<date>).
   Resume: <files>, branch `<branch>`, spec <section>. Open findings: <F-list or none>.
 ```
 
@@ -658,6 +666,7 @@ else it goes into item 6.
    was removed: a log path `<worktree>/tmp/claude-logs/<file>` is now `<copy>/<file>`, with
    the `logs=<copy>` value of its line (it may end in `-<n>`; no `logs=`, no copy)
    (`reference/health.md`, worktree cleanup);
+   the paid API spend by task and model, with the sum (R24; none → left out);
    how late any timer fired; with a box, work extensions used (`<k>/3`); outage minutes; a TODO-only change pushed
    unreviewed after park, if any; a missing config in away mode (nothing created, notify none,
    tools from `command -v`); the `check-run-end.py` exit code and its lines (End-of-run sweep,

@@ -6,6 +6,12 @@ file keeps the history.
 
 ## 3amigos
 
+### 0.10.0
+
+The Gemini fallback through Vertex AI sends cost labels with every request, so Cloud Billing can split the
+spend: `app` (the git repository the panel runs in), `feature` (`3amigos`), `env` (`dev`) and `user`
+(the login name on the computer). The key fallback sends none, the Gemini API has no labels.
+
 ### 0.9.1
 
 The setup counts a Gemini model as available through `agy` only when its id also has the configured
@@ -97,6 +103,15 @@ sentence equals its field, inference is marked as inference, and every `TODO:`
 is answered or left on purpose.
 
 ## captain
+
+### 0.39.0
+
+New rule R24: an API billed per request or token needs a budget before the first call, up to $1 a task and
+$5 a run; over it the owner decides, and away the run takes a cheaper way or leaves a TODO. No agent makes a
+paid call without a budget in its prompt, also from its own scripts; the estimate is measured on 3–5 calls, a script
+has a cap in its code, and the spend is in `run.md` and the end report. With it: a question of the
+owner gets a short answer, not a study; unclear intent is asked, or away gets the cheapest reversible reading; and a
+limit with no words of the owner behind it is marked as an assumption. Details: `reference/paid-api.md`.
 
 ### 0.38.0
 
@@ -385,6 +400,12 @@ is a broken run and such an inline HTML script is listed as `UNPARSED`; two
 inline scripts on one HTML line count that line once.
 
 ## narrated-video
+
+### 0.11.0
+
+`tts.py` and `transcribe.py` send cost labels with every Vertex AI request, so Cloud Billing can split the
+spend: `app` (the git repository they run in), `feature` (`narrated-video`), `env` (`dev`) and `user`
+(the login name on the computer). The Gemini API (an API key) has no labels and gets none.
 
 ### 0.10.1
 

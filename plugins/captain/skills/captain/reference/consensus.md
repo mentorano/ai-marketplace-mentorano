@@ -34,8 +34,17 @@ each answer at once. An answer that touches files a running writer owns goes to 
 by `SendMessage`; otherwise launch an agent. Related follow-ups go to one agent.
 
 **Away mode** (only when the owner passed `away`; never inferred from silence): every product
-and scope question goes to a 3amigos panel; the run takes the result and continues. Every
+and scope question ("which of the two") goes to a 3amigos panel; the run takes the result and continues. Every
 decision goes into `decisions.md`.
+
+**Unclear intent** (what the owner meant, not which option is better): present → ask. Away → no
+panel: take the cheapest reversible reading, with no paid experiment (R24); `decisions.md` and the end report
+say what was chosen, why, and on which assumption.
+
+**A question is not a task.** A question of the owner ("am I wrong?", "is this how it should be?") gets a
+short answer, with the options and at most 3 samples (clips, shots) for their own ear or eye.
+One read-only agent may look the answer up in the code or a log; a study, a series of experiments
+or a paid call waits for their yes.
 
 **Review-bound panel** (R6, `reference/triage.md`, When the loop stops). Main runs it, in
 both modes, as one item with options A (re-reviews 4–5) and B (TODO). `data.md` carries the
@@ -92,12 +101,19 @@ the skill shows on load is the `<skill dir>` passed to the runner.
 - each decision ID (`OV1`, `OV2`) is one item; several open decisions of one class go in one
   panel, decisions of different classes in one panel each;
 - `verdict` is the option letter (`A`, `B`, `C`), the options listed per item in `data.md`;
+- an item whose options need paid API calls gives the price of each option and has at least one
+  option inside the R24 limits (`reference/paid-api.md`);
+- a constraint in `data.md` carries the owner's words and their date, or the mark
+  `assumption (agent)`; an assumption rules no option out, unless dropping it could lose or expose
+  data, spend money or reach an external system (`reference/parallel.md`, Limits in the plan);
 - `reason` is one sentence;
 - `tally.py --list items --id id --fields verdict --voters 3`;
 - the majority from `tally.py` (`agree` or `majority`) decides;
 - `split` or `insufficient`, an ID with no valid vote (absent from `tally.json`), no `ok`
   answer at all, or a winning letter or ID not in `data.md` → the safer, more reversible
   option, marked `no consensus`;
+- the second panel of an over-limit paid pick (R24) with no majority takes the cheapest option, not
+  the more reversible one;
 - a consensus never unlocks an R10 action.
 
 **Panel choice.** For each panel main classifies the decision itself, with no question to the
@@ -108,7 +124,9 @@ owner, and passes the matching panel with `--panel` to every `panel.py` call of 
   review findings, the R6 review bound) → `opus,codex,gemini`;
 - product and scope, UX, naming, creative proposals → `codex,gemini,fable`;
 - anything else → the panel of the 3amigos `REFERENCE.md` "Choosing the panel" table for its
-  task class; with no matching row, the default `codex,gemini,fable`.
+  task class; with no matching row, the default `codex,gemini,fable`;
+- any class, when the run's paid sum has no room for the Gemini fallback (R24,
+  `reference/paid-api.md`) → `codex,opus,fable`.
 
 The run's `--panel` wins over the project and the user config (3amigos precedence: run >
 project > user > default), so a project config panel never overrides captain's choice.
