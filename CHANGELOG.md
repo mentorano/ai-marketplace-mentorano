@@ -104,6 +104,11 @@ is answered or left on purpose.
 
 ## captain
 
+### 0.39.1
+
+The review page triage skips the rows of an agent and reads the marks `(removed)` and `(edited)` of
+`utils:review-page` 0.14.0: a comment the owner removed is no longer a request.
+
 ### 0.39.0
 
 New rule R24: an API billed per request or token needs a budget before the first call, up to $1 a task and
@@ -431,6 +436,22 @@ The defragmenter self-reviews before its report: every rule a removed line carri
 file that stays or is named under **Removed**.
 
 ## utils
+
+### 0.14.0
+
+`review-page`: a tester agent, authors, and comments that can be taken back. When the page has working
+behaviour to test, or when the owner says to test everything, a separate agent (Opus, effort medium, the
+prompt in `tester-prompt.md`; on the page "🤖 AI Mentoranov") tests the sections on the local app and writes its progress on the page;
+the session checks its findings, fixes the true ones and writes the outcome there too. Such comments go
+through the new `say.py`, carry their author and their own words, and never count as the owner's answer in
+the menu, the counter, the filter or `comments.py`. The owner removes any comment ("✕", with "Undo" for
+a few seconds) and edits their own ("✎"). Removals and edits are new rows of `comments.jsonl`, so
+`--since` still counts lines, and a comment changed after it was read is `[new]` with `(removed)`,
+`(edited)` or `(restored)`. The page refreshes itself every 5 seconds, in both modes; a bar runs in a section
+while the agent tests it, and a shrinking one shows how long "Undo" stays. After a new
+build an open page reloads by itself, once nothing the owner writes can be lost. A section can
+say what was tested and what was not (`tested`, `not_tested`), and the skill orders the page for the owner:
+first what needs their opinion, then the session's own choices, then what is put off.
 
 ### 0.13.1
 

@@ -2670,10 +2670,10 @@ class GeminiPanelTextTest(unittest.TestCase):
 
     def test_versions_match(self):
         plugin = json.loads(read_text(PLUGIN_DIR / ".claude-plugin" / "plugin.json"))
-        self.assertEqual("0.39.0", plugin["version"])  # bumped when paid API calls got a budget
+        self.assertEqual("0.39.1", plugin["version"])  # bumped when the page triage learned agent rows
         manifest = json.loads(read_text(ROOT / ".claude-plugin" / "marketplace.json"))
         entry = next(p for p in manifest["plugins"] if p["name"] == "captain")
-        self.assertEqual("0.39.0", entry["version"])
+        self.assertEqual("0.39.1", entry["version"])
 
     def test_consensus_md_follows_the_effective_panel(self):
         text = self.flat(self.CONSENSUS_MD)
@@ -3920,6 +3920,9 @@ class ReviewPageSkillTest(unittest.TestCase):
         text = self.prompt("## Review comments prompt (R23)")
         self.assertIn("Invoke the Skill `utils:review-page`", text)
         self.assertIn("<review-page dir>/scripts/comments.py", text)
+        self.assertIn("Rows marked [tester] or [session] are an agent's: skip them", text)
+        self.assertIn("(removed) is no request", text)
+        self.assertIn("its last verdict, from the line `Last:`", text)
 
     def test_the_r3_frame_allows_the_skill_in_the_r23_prompts(self):
         frame = self.prompt("## Agent frame (R3)")

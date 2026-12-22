@@ -10,6 +10,8 @@ sections.json:
                  "steps": ["<optional: what to do to test it, one step each>", ...],
                  "links": [{"href": "http://127.0.0.1:5173/x", "label": "<optional>"}],
                  "notes": ["<a warning, e.g. what no screenshot shows>"],
+                 "tested": "<optional: what was tried, where, at which sizes, and the result>",
+                 "not_tested": "<optional: what nobody tried>",
                  "shots": [{"src": "LH1/dialog-390x844-dark.png", "caption": "<what and size>"}],
                  "code": "<optional preformatted text, e.g. a small diff>"}]}
 Every text is plain text (HTML-escaped). A shot path is relative to the review folder.
@@ -23,12 +25,13 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import sys
 from urllib.parse import quote
 from pathlib import Path
 
-from review_common import MODES, NOT_TESTED, SECTIONS, BadInput, as_list, as_seq, load_sections, mode_of
+from review_common import AGENT_VERDICTS, MODES, NOT_TESTED, SECTIONS, BadInput, as_list, as_seq, load_sections, mode_of
 
 TEMPLATE = Path(__file__).resolve().parent / "page.html"
 SAVED = 'Comments are kept locally (comments.jsonl) and the session reads them when you say "done". Click a picture for full size. '
@@ -55,18 +58,30 @@ def section_html(section: dict) -> str:
         label = link.get("label") or link["href"]
         out.append(f'<p><a href="{e(link["href"])}" target="_blank" rel="noopener">{e(label)}</a></p>')
     out += [f'<div class="warn">{e(n)}</div>' for n in as_list(section.get("notes"))]
-    shots = as_seq(section.get("shots"))
-    if shots:
-        out.append('<div class="shots">')
-        for shot in shots:
-            caption = shot.get("caption") or shot["src"]
-            out.append(f'<figure><img src="{e(quote(shot["src"]))}" alt="{e(caption)}" loading="lazy">'
-                       f"<figcaption>{e(caption)}</figcaption></figure>")
-        out.append("</div>")
+    out += tests_html(section)
+    out += shots_html(as_seq(section.get("shots")))
     if section.get("code"):
         out.append(f"<pre>{e(section['code'])}</pre>")
     out.append("</section>")
     return "\n".join(out)
+
+
+def shots_html(shots: list[dict]) -> list[str]:
+    if not shots:
+        return []
+    out = ['<div class="shots">']
+    for shot in shots:
+        caption = shot.get("caption") or shot["src"]
+        out.append(f'<figure><img src="{e(quote(shot["src"]))}" alt="{e(caption)}" loading="lazy">'
+                   f"<figcaption>{e(caption)}</figcaption></figure>")
+    return out + ["</div>"]
+
+
+def tests_html(section: dict) -> list[str]:
+    """What was tested and what was not, or nothing when the section says neither."""
+    parts = [f"<b>{label}:</b> {e(section[key])}" for key, label in (("tested", "Tested"), ("not_tested", "Not tested"))
+             if section.get(key)]
+    return [f'<div class="tests">{" ".join(parts)}</div>'] if parts else []
 
 
 def steps_html(steps: list[str]) -> list[str]:
@@ -91,6 +106,7 @@ def render(data: dict) -> str:
         "TITLE": e(data["title"]),
         "MODE": e(mode),
         "VERDICTS": e(json.dumps(MODES[mode], ensure_ascii=False)),
+        "AGENT_VERDICTS": e(json.dumps(AGENT_VERDICTS, ensure_ascii=False)),
         "MESSAGE": e(MESSAGE[mode]),
         "TOOLS": tools_html(mode),
         "INTRO": f"<p>{e(data['intro'])}</p>" if data.get("intro") else "",
@@ -98,12 +114,25 @@ def render(data: dict) -> str:
     }
     template = TEMPLATE.read_text(encoding="utf-8")
     # one pass, so a placeholder inside the owner's text is never expanded
-    return re.sub(r"\{\{(TITLE|MODE|VERDICTS|MESSAGE|TOOLS|INTRO|SECTIONS)\}\}", lambda m: parts[m.group(1)], template)
+    return re.sub(r"\{\{(TITLE|MODE|VERDICTS|AGENT_VERDICTS|MESSAGE|TOOLS|INTRO|SECTIONS)\}\}", lambda m: parts[m.group(1)], template)
 
 
 def missing_shots(folder: Path, data: dict) -> list[str]:
     return [f"MISSING {s['id']} {shot['src']}" for s in data["sections"]
             for shot in as_seq(s.get("shots")) if not (folder / shot["src"]).is_file()]
+
+
+def write_page(index: Path, page: str) -> None:
+    """An open page reloads when the file gets newer: leave the file alone when nothing changed,
+    and never let a reload see half of it."""
+    before = index.stat().st_mtime if index.is_file() else 0
+    if before and index.read_text(encoding="utf-8") == page:
+        return
+    draft = index.with_name(".index.html.new")
+    draft.write_text(page, encoding="utf-8")
+    if int(draft.stat().st_mtime) <= int(before):  # HTTP gives the time in whole seconds
+        os.utime(draft, (int(before) + 1, int(before) + 1))
+    os.replace(draft, index)
 
 
 def build(folder: Path) -> tuple[int, str]:
@@ -116,7 +145,7 @@ def build(folder: Path) -> tuple[int, str]:
     if missing:
         return 1, "\n".join(missing)
     index = folder / "index.html"
-    index.write_text(render(data), encoding="utf-8")
+    write_page(index, render(data))
     return 0, f"BUILT {index} {len(data['sections'])} sections"
 
 

@@ -11,7 +11,7 @@ header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-conte
 h1{font-size:22px;margin:0}
 nav{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
 nav a{padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--fg);text-decoration:none;font-size:14px;background:var(--panel)}
-nav a .st{font-size:12px;color:var(--mut)}
+nav a .st,nav a .res{font-size:12px;color:var(--mut)}
 section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px;scroll-margin-top:8px}
 h2{font-size:20px;margin:0 0 6px}
 h2 small{font-weight:400;color:var(--mut);font-size:15px}
@@ -19,6 +19,7 @@ p{margin:6px 0}
 a{color:var(--link);overflow-wrap:anywhere}
 .look{font-weight:600}
 .warn{background:var(--warn-bg);color:var(--warn-fg);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:15px}
+.tests{background:var(--warn-bg);color:var(--warn-fg);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:15px}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin:10px 0}
 figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
 figure img{display:block;width:100%;height:auto;max-height:min(420px,70vh);object-fit:contain;cursor:zoom-in;background:var(--bg)}
@@ -30,7 +31,24 @@ textarea{width:100%;min-height:64px;font:inherit;color:var(--fg);background:var(
 button{font:inherit;font-weight:600;min-height:44px;padding:6px 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
 button.ok{border-color:var(--ok);color:var(--ok)}button.chg{border-color:var(--chg);color:var(--chg)}button.q{border-color:var(--q);color:var(--q)}
 .said{list-style:none;margin:8px 0 0;padding:0;font-size:15px}
-.said li{border-left:3px solid var(--line);padding:2px 8px;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.said li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:flex-start;border-left:3px solid var(--line);padding:2px 0 2px 8px;margin:4px 0}
+.said .txt{flex:1 1 0;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 0}
+.said li.agent{border-left-style:dashed;background:var(--code);border-radius:0 8px 8px 0}
+.said li.undo{align-items:center;color:var(--mut);position:relative;padding-bottom:8px}
+.said .left{position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:2px;background:var(--link);transform-origin:left;animation:left linear forwards}
+@keyframes left{to{transform:scaleX(0)}}
+.said li.v-run{border-color:var(--mut)}
+.said .who{color:var(--fg)}
+.said .acts{display:flex}
+.said .acts button{min-width:44px;padding:0;border:0;background:none;color:var(--mut);font-weight:400}
+.said .rm::before{content:"✕"}.said .ed::before{content:"✎";font-size:22px;line-height:1}
+.said .editor{flex:1 1 100%;display:flex;flex-direction:column;gap:8px}
+.said .err{flex:1 1 100%;color:var(--chg);font-size:14px}
+.tested{margin:0;font-size:14px;color:var(--mut)}
+.tested.busy{color:var(--link)}
+.tested.busy::after{content:"";display:block;height:4px;margin-top:4px;border-radius:2px;background:linear-gradient(var(--link),var(--link)) no-repeat 0 0/30% 100% var(--line);animation:busy 1.6s ease-in-out infinite alternate}
+@keyframes busy{to{background-position:100% 0}}
+.tested.v-ok{color:var(--ok)}.tested.v-chg{color:var(--chg)}.tested.v-q{color:var(--q)}
 .said li.v-ok{border-color:var(--ok)}.said li.v-chg{border-color:var(--chg)}.said li.v-q{border-color:var(--q)}
 .said .meta{color:var(--mut);font-size:13px}
 .steps{margin:6px 0;padding-left:24px}
@@ -41,7 +59,7 @@ button.ok{border-color:var(--ok);color:var(--ok)}button.chg{border-color:var(--c
 #lb.on{display:flex}#lb img{max-width:100%;max-height:100%;object-fit:contain}
 @media (max-height:430px){.wrap{padding:8px 12px}h1{font-size:19px}section{padding:12px}}
 </style></head>
-<body data-mode="{{MODE}}" data-verdicts="{{VERDICTS}}"><div class="wrap">
+<body data-mode="{{MODE}}" data-verdicts="{{VERDICTS}}" data-agent-verdicts="{{AGENT_VERDICTS}}"><div class="wrap">
 <header><h1>{{TITLE}}</h1>
 <div class="btns"><button id="dl" type="button">Download all comments (.md)</button></div></header>
 {{INTRO}}
@@ -57,10 +75,20 @@ const ACCEPT = document.body.dataset.mode === "accept";
 const VERDICTS = JSON.parse(document.body.dataset.verdicts); // [word, CSS class, needs a text]
 const CLS = Object.fromEntries(VERDICTS.map(([v, c]) => [v, c]));
 const NEEDS_TEXT = Object.fromEntries(VERDICTS.map(([v, , n]) => [v, n]));
+const AGENT_CLS = Object.fromEntries(JSON.parse(document.body.dataset.agentVerdicts).map(([v, c]) => [v, c]));
+const AGENTS = { tester: "🤖 AI Mentoranov", session: "Session" };
+const IN_MENU = { tester: "🤖", session: "session:" }; // the menu has no room for the name
+const NOTE = "note"; // an agent's remark, not a result of a test
 const NOT_TESTED = "Not tested";
+const TESTING = "testing";
+const REFRESH_MS = 5000, UNDO_MS = 8000;
+const SILENT_MS = 20 * 60 * 1000; // an agent that writes nothing for so long has stopped
 const PARTIAL = "History not loaded — the counter is incomplete";
 let all = [], filter = "", historyOk = false;
 let warnedId = null; // the comment the "only in the page" message is about
+const seen = new Set(); // refs a refresh showed: one that is not in the view was removed, and a late answer to its POST must not bring it back
+const goneLocal = new Map(); // ref -> a removed comment the server was not known to have
+const removing = new Map(); // ref -> its removal on the way to the server (removeLate)
 let asked = 0, shown = 0; // an answer older than the view (an applied GET, a sent comment) is dropped
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const msg = t => { document.getElementById("msg").textContent = t; warnedId = null; };
@@ -70,69 +98,242 @@ const newCommentId = () => crypto.randomUUID ? crypto.randomUUID()
   : [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
 for (const s of SECS) {
   const box = document.createElement("div"); box.className = "box";
-  box.innerHTML = `<textarea placeholder="Comment on ${esc(s.id)}…" aria-label="Comment on ${esc(s.id)}"></textarea>
+  box.innerHTML = `<p class="tested"></p><textarea placeholder="Comment on ${esc(s.id)}…" aria-label="Comment on ${esc(s.id)}"></textarea>
     <div class="btns">${VERDICTS.map(([v, c]) => `<button type="button" class="${c}" data-v="${v}">${v}</button>`).join("")}</div><ul class="said"></ul>`;
   s.appendChild(box);
   box.querySelectorAll("button").forEach(b => b.addEventListener("click", () => send(s.id, b.dataset.v, box.querySelector("textarea"))));
 }
 // a reload may have shown the row before its answer came; rows without an ID are never merged
-const addSent = row => { if (!row.comment_id || !all.some(c => c.comment_id === row.comment_id)) all.push(row); };
-async function send(id, verdict, ta) {
-  const text = ta.value.trim();
+const addSent = row => { if (!seen.has(row.comment_id)) all.push(row); };
+let posting = 0;
+function postComment(body) {
+  posting++;
+  return fetch("/comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .finally(() => { posting--; });
+}
+const isRefused = r => r.status === 400 || r.status === 413;
+const reason = r => r.json().then(j => j.error, () => r.status);
+async function send(...comment) {
+  posting++; // from the press on: the first history may still be on its way
+  try { await sendComment(...comment); } finally { posting--; }
+}
+async function sendComment(id, verdict, ta) {
+  const typed = ta.value, text = typed.trim();
   await loaded; // the first GET must not overwrite a comment sent before it returned
   if (NEEDS_TEXT[verdict] && !text) { msg(`${id}: write ${ACCEPT ? "what the problem is" : "what to change"} or what you ask, then press "${verdict}".`); ta.focus(); return; }
   const comment_id = newCommentId(), at = Date.now();
   try {
-    const r = await fetch("/comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, verdict, text, comment_id }) });
-    if (r.status === 400 || r.status === 413) { // refused: the text stays in the box to fix
-      const why = await r.json().then(j => j.error, () => r.status);
-      msg(`${id}: the server refused the comment (${why}); the text is still in the box${r.status === 413 ? " — shorten it and try again" : ""}.`); ta.focus(); return;
+    const r = await postComment({ id, verdict, text, comment_id });
+    if (isRefused(r)) { // the text stays in the box to fix
+      msg(`${id}: the server refused the comment (${await reason(r)}); the text is still in the box${r.status === 413 ? " — shorten it and try again" : ""}.`); ta.focus(); return;
     }
     if (!r.ok) throw Error(r.status);
-    const row = await r.json(); shown = ++asked; // a GET started before this POST lacks the row
-    addSent(row);
-    ta.value = ""; render(); msg(`Saved: ${id} — ${verdict}`);
+    const row = await r.json();
+    if (ta.value === typed) ta.value = ""; // the next comment may already be in the box
+    showSent(row);
   } catch (e) {
-    all.push({ ts: new Date(at).toLocaleString("en"), id, verdict, text, comment_id, at, local: true }); render();
-    msg(`The server did not answer (${e.message}) — the comment is only in the page; download the .md file.`); warnedId = comment_id;
+    keepLocal({ ts: new Date(at).toLocaleString("en"), id, verdict, text, comment_id, at, local: true }, e);
   }
 }
-const saidItem = c => `<li class="v-${CLS[c.verdict] || "x"}"><span class="meta">${esc(c.ts)} · <b>${esc(c.verdict)}</b>${c.local ? " · only here" : ""}</span>${c.text ? "\n" + esc(c.text) : ""}</li>`;
-const navLink = (s, last) => `<a href="#${encodeURIComponent(s.id)}">${esc(s.id)} <span class="st">${last ? esc(last.verdict) : ACCEPT ? NOT_TESTED : "—"}</span></a>`;
+function showSent(row) {
+  shown = ++asked; // a GET started before this POST lacks the row
+  addSent(row); render();
+  if (place(row) >= 0) msg(`Saved: ${row.id} — ${row.verdict}`);
+}
+function keepLocal(c, error) {
+  if (seen.has(c.comment_id)) return; // it was saved
+  all.push(c); render();
+  msg(`The server did not answer (${error.message}) — the comment is only in the page; download the .md file.`); warnedId = c.comment_id;
+}
+const isOwner = c => (c.author || "owner") === "owner";
+const agentName = c => AGENTS[c.author] || "Agent";
+const refOf = c => c.ref || c.comment_id || "";
+const place = c => all.findIndex(x => refOf(x) === refOf(c));
+function itemHtml(c) {
+  const who = isOwner(c) ? "" : `<b class="who">${agentName(c)}</b> · `;
+  const marks = (c.edited ? " · edited" : "") + (c.local ? " · only here" : "");
+  const edit = isOwner(c) && c.text && !c.local ? `<button type="button" class="ed" aria-label="Edit" title="Edit"></button>` : "";
+  const acts = refOf(c) ? `<span class="acts">${edit}<button type="button" class="rm" aria-label="Remove" title="Remove"></button></span>` : "";
+  return `<span class="txt"><span class="meta">${who}${esc(c.ts)} · <b>${esc(c.verdict)}</b>${marks}</span>${c.text ? "\n" + esc(c.text) : ""}</span>${acts}`;
+}
+function newItem(c) {
+  const li = document.createElement("li");
+  li.dataset.ref = refOf(c); li.html = itemHtml(c); li.comment = c;
+  showItem(li);
+  return li;
+}
+function showItem(li) {
+  const c = li.comment;
+  li.className = isOwner(c) ? `v-${CLS[c.verdict] || "x"}` : `agent v-${AGENT_CLS[c.verdict] || "x"}`;
+  li.innerHTML = li.html;
+  li.querySelector(".rm")?.addEventListener("click", () => removeComment(li));
+  li.querySelector(".ed")?.addEventListener("click", () => editComment(li));
+}
+// li.keep: "busy" while the owner edits it or a change is on its way, "undo" while "Undo" is offered;
+// a refresh leaves such an item as it is, also when its comment is gone
+function renderSaid(ul, mine) {
+  const items = itemsFor(ul, mine), standing = new Set(items), refs = new Set(mine.map(refOf));
+  for (const li of [...ul.children]) if (!standing.has(li) && (!li.keep || refs.has(li.dataset.ref))) li.remove();
+  placeItems(ul, items, standing);
+}
+const fits = (li, c) => li.keep === "busy" || (!li.keep && li.html === itemHtml(c));
+function itemsFor(ul, mine) {
+  const old = new Map([...ul.children].map(li => [li.dataset.ref, li]));
+  return mine.map(c => {
+    const li = old.get(refOf(c));
+    if (!li || !fits(li, c)) return newItem(c);
+    old.delete(refOf(c)); li.comment = c;
+    return li;
+  });
+}
+function placeItems(ul, items, standing) {
+  let at = ul.firstElementChild; // an item in its place is never moved: moving it would drop the focus
+  for (const li of items) {
+    while (at && !standing.has(at)) at = at.nextElementSibling;
+    if (li === at) at = at.nextElementSibling; else ul.insertBefore(li, at);
+  }
+}
+function problem(li, text) {
+  msg(text);
+  li.querySelector(".err")?.remove();
+  li.insertAdjacentHTML("beforeend", `<span class="err" role="alert">${esc(text)}</span>`);
+}
+// Sends a change of an earlier comment; the comment after it, or null when it was not saved
+async function change(li, event, text) {
+  try {
+    const r = await postComment({ event, ref: li.dataset.ref, text });
+    if (isRefused(r)) {
+      problem(li, `The server refused the change (${await reason(r)}).`);
+      return null;
+    }
+    if (!r.ok) throw Error(r.status);
+    const row = await r.json(); shown = ++asked; // a GET started before this change lacks it
+    return row;
+  } catch (e) {
+    problem(li, `The server did not answer (${e.message}) — the change is not saved, try again.`);
+    return null;
+  }
+}
+async function removeComment(li) {
+  const c = li.comment;
+  if (li.keep) return;
+  li.keep = "busy";
+  if (!c.local && !await change(li, "remove")) { li.keep = null; return; }
+  const at = place(c);
+  if (at >= 0) all.splice(at, 1);
+  if (c.local) goneLocal.set(refOf(c), c);
+  li.keep = "undo"; li.className = "undo";
+  li.innerHTML = `<button type="button">Undo</button><span class="txt">Removed: ${esc(c.verdict)}</span>`; // not where "✕" was: a double tap would undo itself
+  const button = li.querySelector("button");
+  button.addEventListener("click", () => restoreComment(li, c, at));
+  button.focus({ preventScroll: true });
+  endUndoLater(li); render(); msg(`Removed: ${c.id} — ${c.verdict}`);
+}
+function endUndoLater(li) {
+  li.timer = setTimeout(() => { li.keep = null; render(); }, UNDO_MS);
+  li.querySelector(".left")?.remove(); // a new bar starts from the full time
+  li.insertAdjacentHTML("beforeend", `<span class="left" aria-hidden="true" style="animation-duration:${UNDO_MS}ms"></span>`);
+}
+async function restoreComment(li, c, at) {
+  clearTimeout(li.timer);
+  li.querySelector(".left").style.animationPlayState = "paused";
+  await removing.get(refOf(c)); // the server must get the restore after the removal
+  const late = goneLocal.get(refOf(c));
+  goneLocal.delete(refOf(c)); // a refresh during the restore must not remove it again
+  const row = c.local ? c : await change(li, "restore");
+  if (!row) { if (late) goneLocal.set(refOf(c), late); return endUndoLater(li); }
+  if (place(row) < 0) all.splice(at < 0 ? all.length : at, 0, row);
+  render(); msg(`Restored: ${row.id} — ${row.verdict}`);
+  load(); // its place among the others may have changed since it was removed
+}
+// The server has a comment that was removed here as a local one (its answer was lost): remove it there too
+async function removeLate(ref) {
+  goneLocal.get(ref).local = false; // "Undo" must now ask the server, also when this answer is lost
+  const r = await postComment({ event: "remove", ref }).catch(() => null);
+  if (!r?.ok) return; // the next refresh tries again
+  shown = ++asked; goneLocal.delete(ref);
+}
+function editComment(li) {
+  if (li.keep) return;
+  li.keep = "busy";
+  li.innerHTML = `<span class="editor"><textarea aria-label="Edit the comment"></textarea><span class="btns"><button type="button" class="save">Save</button><button type="button" class="cancel">Cancel</button></span></span>`;
+  const ta = li.querySelector("textarea");
+  ta.value = li.comment.text; ta.focus();
+  const close = () => { li.keep = null; li.html = null; render(); };
+  li.querySelector(".cancel").addEventListener("click", close);
+  li.querySelector(".save").addEventListener("click", () => saveEdit(li, ta, close));
+}
+async function saveEdit(li, ta, close) {
+  const c = li.comment, text = ta.value.trim();
+  if (NEEDS_TEXT[c.verdict] && !text) { problem(li, `${c.id}: write a text or remove the comment.`); ta.focus(); return; }
+  if (text === c.text) return close();
+  const lock = on => { ta.readOnly = on; li.querySelectorAll("button").forEach(b => { b.disabled = on; }); };
+  lock(true); // what is typed or pressed while the answer is awaited would be lost
+  const row = await change(li, "edit", text);
+  lock(false);
+  if (!row) return;
+  const at = place(c);
+  if (at >= 0) all[at] = row;
+  close(); msg(`Saved: ${c.id} — comment edited`);
+}
+// the last result an agent gave; a section without one says so
+const agentResult = mine => mine.filter(c => !isOwner(c) && c.verdict !== NOTE).at(-1);
+const isBusy = (mine, result) => result?.verdict === TESTING
+  && Date.now() - Math.max(...mine.filter(c => c.author === result.author).map(when)) < SILENT_MS;
+function renderTested(line, result, busy) {
+  line.className = `tested v-${result ? AGENT_CLS[result.verdict] || "x" : "x"}${busy ? " busy" : ""}`;
+  line.textContent = !result ? "Not tested by an agent" : busy ? `${agentName(result)} is testing…`
+    : `${agentName(result)}: ${result.verdict === TESTING ? "started, but gave no result" : result.verdict}`;
+}
+const inMenu = (result, busy) => `${IN_MENU[result.author] || "agent:"} `
+  + (busy ? "is testing…" : result.verdict === TESTING ? "no result" : esc(result.verdict));
+const navLink = (s, last, agent) => `<a href="#${encodeURIComponent(s.id)}">${esc(s.id)} <span class="st">${last ? esc(last.verdict) : ACCEPT ? NOT_TESTED : "—"}</span>`
+  + (agent ? `<span class="res"> · ${agent}</span>` : "") + "</a>";
+// what the owner is in the middle of stays in sight whatever the filter
+const inUse = s => s.querySelector(".box > textarea").value.trim() !== "" || [...s.querySelector(".said").children].some(li => li.keep);
 function renderCount(counts) {
   const count = document.getElementById("count");
   if (!count) return;
-  count.textContent = (historyOk ? "" : PARTIAL + ": ") + Object.entries(counts).map(([v, n]) => `${v[0].toUpperCase()}${v.slice(1)} ${n}`).join(" · ");
+  const text = (historyOk ? "" : PARTIAL + ": ") + Object.entries(counts).map(([v, n]) => `${v[0].toUpperCase()}${v.slice(1)} ${n}`).join(" · ");
+  if (count.textContent !== text) count.textContent = text; // a live region: only a change is read out
 }
 function render() {
-  const nav = document.getElementById("nav"); nav.innerHTML = "";
+  const nav = document.getElementById("nav"); let links = "";
   const counts = Object.fromEntries([...VERDICTS.map(([v]) => [v, 0]), [NOT_TESTED, 0]]);
   for (const s of SECS) {
-    const mine = all.filter(c => c.id === s.id), last = mine[mine.length - 1];
+    const mine = all.filter(c => c.id === s.id), last = mine.filter(isOwner).at(-1), result = agentResult(mine);
     const state = last ? last.verdict : NOT_TESTED;
     if (state in counts) counts[state]++;
-    s.querySelector(".said").innerHTML = mine.map(saidItem).join("");
-    s.hidden = Boolean(filter) && state !== filter;
-    if (!s.hidden) nav.insertAdjacentHTML("beforeend", navLink(s, last));
+    renderSaid(s.querySelector(".said"), mine);
+    const busy = isBusy(mine, result);
+    renderTested(s.querySelector(".tested"), result, busy);
+    s.hidden = Boolean(filter) && state !== filter && !inUse(s);
+    if (!s.hidden) links += navLink(s, last, result && inMenu(result, busy));
   }
+  if (nav.links !== links) nav.innerHTML = nav.links = links; // a refresh must not replace a link under the finger
   renderCount(counts);
 }
-document.querySelectorAll("#filter button").forEach(b => b.addEventListener("click", () => {
-  filter = b.dataset.f;
-  document.querySelectorAll("#filter button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+function setFilter(value) {
+  filter = value;
+  document.querySelectorAll("#filter button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.f === value)));
   render();
-}));
+}
+document.querySelectorAll("#filter button").forEach(b => b.addEventListener("click", () => setFilter(b.dataset.f)));
 async function load() {
   const mine = ++asked;
   try {
     const r = await fetch("/comments", { cache: "no-store" }); if (!r.ok) throw Error(r.status);
-    const rows = await r.json();
+    let rows = await r.json();
     if (mine < shown) return;
+    rows.forEach(c => seen.add(refOf(c)));
+    rows.map(refOf).filter(ref => goneLocal.has(ref)).filter(ref => !removing.has(ref))
+      .forEach(ref => removing.set(ref, removeLate(ref).finally(() => removing.delete(ref))));
+    rows = rows.filter(c => !goneLocal.has(refOf(c)));
     shown = mine; all = withLocal(rows); historyOk = true;
     if (document.getElementById("msg").textContent === NO_LINK || rows.some(r => warnedId && r.comment_id === warnedId)) msg("");
   } catch {
     if (mine < shown) return;
-    msg(NO_LINK);
+    if (!warnedId) msg(NO_LINK); // the warning about a comment kept only here says more
   }
   render();
 }
@@ -148,13 +349,16 @@ function withLocal(rows) {
   }
   return merged;
 }
+const mdItem = c => `- ${c.ts} · ${isOwner(c) ? "" : agentName(c) + " · "}**${c.verdict}**${c.edited ? " (edited)" : ""}${c.text ? ": " + String(c.text).replace(/\n/g, "\n  ") : ""}`;
 document.getElementById("dl").addEventListener("click", async () => {
   await loaded; // an export before the first GET returned would miss the saved comments
-  if (ACCEPT) await load(); // others may have commented since: export the latest history
+  await load(); // others may have commented since: export the latest history
   let md = `# ${document.title}: comments\n\n` + (ACCEPT && !historyOk ? `${PARTIAL}.\n\n` : "");
   for (const s of SECS) {
     const mine = all.filter(c => c.id === s.id);
-    md += `## ${s.id} — ${s.dataset.title}\n\n` + (mine.length ? mine.map(c => `- ${c.ts} · **${c.verdict}**${c.text ? ": " + c.text.replace(/\n/g, "\n  ") : ""}`).join("\n") : (ACCEPT ? `- ${NOT_TESTED}` : "- (none)")) + "\n\n";
+    const items = mine.map(mdItem);
+    if (!mine.some(isOwner)) items.unshift(ACCEPT ? `- ${NOT_TESTED}` : "- (none)");
+    md += `## ${s.id} — ${s.dataset.title}\n\n${items.join("\n")}\n\n`;
   }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" })); a.download = "review-comments.md"; a.click();
 });
@@ -162,7 +366,43 @@ const lb = document.getElementById("lb");
 document.querySelectorAll("figure img").forEach(i => i.addEventListener("click", () => { lb.querySelector("img").src = i.src; lb.classList.add("on"); }));
 lb.addEventListener("click", () => lb.classList.remove("on"));
 addEventListener("keydown", e => { if (e.key === "Escape") lb.classList.remove("on"); });
-const loaded = load();
-if (ACCEPT) document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(); });
+// The page was built again: reload it, but only when the owner loses nothing by it
+const PLACE = "review-page-place";
+const canLose = () => posting > 0 || all.some(c => c.local) || SECS.some(inUse) || lb.classList.contains("on")
+  || document.activeElement?.tagName === "TEXTAREA";
+let toldToWait = false;
+async function reloadWhenBuilt() {
+  const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" }).catch(() => null);
+  const built = r?.ok && r.headers.get("Last-Modified");
+  // reloaded for this build already: a time read differently here must not reload for ever
+  if (!built || Date.parse(built) === Date.parse(document.lastModified) || place0?.built === built) return;
+  if (!canLose()) return reloadInPlace(built);
+  if (!toldToWait && !warnedId) msg("The page has a new version — it will reload by itself once you are not writing.");
+  toldToWait = true;
+}
+function reloadInPlace(built) {
+  const s = SECS.find(x => !x.hidden && x.getBoundingClientRect().bottom > 0);
+  sessionStorage.setItem(PLACE, JSON.stringify({ built, filter, id: s?.id, top: s?.getBoundingClientRect().top }));
+  history.scrollRestoration = "manual";
+  document.body.inert = true; // nothing can be written in a page that is going away
+  location.reload();
+}
+function savedPlace() {
+  try { return JSON.parse(sessionStorage.getItem(PLACE)); } catch { return null; } // a browser may block the storage
+}
+const place0 = savedPlace(); // set by the reload this page came from
+function backInPlace() {
+  if (history.scrollRestoration !== "manual") return;
+  history.scrollRestoration = "auto";
+  if (!place0) return;
+  setFilter(place0.filter);
+  const s = SECS.find(x => x.id === place0.id);
+  if (s) scrollBy(0, s.getBoundingClientRect().top - place0.top);
+  if (historyOk) msg("The page is updated.");
+}
+const loaded = load().then(backInPlace);
+const refresh = () => { if (document.visibilityState === "visible") { load(); reloadWhenBuilt(); } };
+document.addEventListener("visibilitychange", refresh);
+setInterval(refresh, REFRESH_MS);
 </script>
 </body></html>

@@ -25,7 +25,7 @@ class ServerTest(Folder):
         build.build(self.dir)
         self.server = serve.make_server(self.dir, port=0, quiet=True)
         self.port = self.server.server_address[1]
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread = threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True)
         self.thread.start()
 
     def tearDown(self):
@@ -57,10 +57,11 @@ class ServerTest(Folder):
         self.assertEqual(status, 200)
         rows = json.loads(data.decode("utf-8"))
         self.assertEqual([(r["id"], r["verdict"]) for r in rows], [("LH1", "change"), ("LH2", "ok")])
-        self.assertEqual(set(rows[0]), {"ts", "id", "verdict", "text"})
+        self.assertEqual(set(rows[0]), {"ts", "id", "verdict", "text", "ref", "author"})
         lines = (self.dir / "comments.jsonl").read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), 2)
-        self.assertEqual(json.loads(lines[0]), rows[0])
+        # the file keeps the row as written; the reference and the owner as author are added on reading
+        self.assertEqual({**json.loads(lines[0]), "ref": "line:1", "author": "owner"}, rows[0])
 
     def test_a_comment_id_is_stored_and_returned(self):
         status, row = self.post({"id": "LH1", "verdict": "ok", "comment_id": "c0ffee00-1234"})
@@ -81,8 +82,149 @@ class ServerTest(Folder):
             {"ts": "t0", "id": "LH2", "verdict": "ok", "text": ""}, ensure_ascii=False) + "\n", encoding="utf-8")
         self.assertEqual(self.post({"id": "LH1", "verdict": "ok", "comment_id": "c0ffee00-5678"})[0], 200)
         rows = json.loads(self.request("GET", "/comments")[1].decode("utf-8"))
-        self.assertEqual(rows[0], {"ts": "t0", "id": "LH2", "verdict": "ok", "text": ""})
+        self.assertEqual(rows[0], {"ts": "t0", "id": "LH2", "verdict": "ok", "text": "", "ref": "line:1", "author": "owner"})
         self.assertEqual(rows[1]["comment_id"], "c0ffee00-5678")
+
+    # --- authors ---
+
+    def test_an_agent_comment_keeps_its_author(self):
+        status, row = self.post({"id": "LH1", "verdict": "passes", "author": "tester", "comment_id": "tester-0001"})
+        self.assertEqual((status, row.get("author")), (200, "tester"), row)
+        self.assertEqual(self.post({"id": "LH1", "verdict": "fixed", "text": "done", "author": "session"})[0], 200)
+        self.assertEqual([r["author"] for r in self.comments()], ["tester", "session"])
+
+    def test_an_agent_cannot_use_the_owners_words_nor_the_owner_the_agents(self):
+        for body in ({"verdict": "ok", "author": "tester"}, {"verdict": "change", "text": "x", "author": "session"},
+                     {"verdict": "passes"}, {"verdict": "passes", "author": "owner"},
+                     {"verdict": "passes", "author": "someone"}, {"verdict": "passes", "author": None},
+                     {"verdict": "passes", "author": ["tester"]}, {"verdict": "fails", "author": "tester"}):
+            with self.subTest(body=body):
+                self.assertEqual(self.post({"id": "LH1", **body})[0], 400)
+        self.assertEqual(self.lines(), [])
+
+    # --- remove, restore, edit ---
+
+    def comments(self) -> list[dict]:
+        return json.loads(self.request("GET", "/comments")[1].decode("utf-8"))
+
+    def lines(self) -> list[dict]:
+        path = self.dir / "comments.jsonl"
+        return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+
+    def say(self, comment_id: str, verdict: str = "ok", **more) -> None:
+        body = {"id": "LH1", "verdict": verdict, "comment_id": comment_id, **more}
+        self.assertEqual(self.post(body)[0], 200)
+
+    def test_remove_and_restore_append_rows_and_keep_the_order(self):
+        self.say("comment-1")
+        self.say("comment-2", "change", text="bigger")
+        status, answer = self.post({"event": "remove", "ref": "comment-1"})
+        self.assertEqual(status, 200, answer)
+        self.assertEqual([r["ref"] for r in self.comments()], ["comment-2"])
+        event = self.lines()[2]
+        self.assertEqual((event["event"], event["ref"], event["id"]), ("remove", "comment-1", "LH1"))
+        self.assertRegex(event["ts"], r"^\d{4}-")
+        self.assertEqual(self.post({"event": "restore", "ref": "comment-1"})[0], 200)
+        self.assertEqual([r["ref"] for r in self.comments()], ["comment-1", "comment-2"])
+        self.assertEqual(len(self.lines()), 4)
+
+    def test_a_repeated_change_answers_ok_and_writes_nothing(self):
+        self.say("comment-1", "change", text="bigger")
+        self.assertEqual(self.post({"event": "restore", "ref": "comment-1"})[0], 200)
+        self.assertEqual(self.post({"event": "edit", "ref": "comment-1", "text": " bigger "})[0], 200)
+        self.assertEqual(len(self.lines()), 1)
+        self.assertEqual(self.post({"event": "remove", "ref": "comment-1"})[0], 200)
+        self.assertEqual(self.post({"event": "remove", "ref": "comment-1"})[0], 200)
+        self.assertEqual(len(self.lines()), 2)
+
+    def test_edit_changes_the_text_and_keeps_the_place_and_the_first_time(self):
+        self.say("comment-1", "change", text="bigger")
+        self.say("comment-2")
+        before = self.comments()[0]
+        status, row = self.post({"event": "edit", "ref": "comment-1", "text": " smaller\n"})
+        self.assertEqual((status, row["text"], row["verdict"]), (200, "smaller", "change"), row)
+        after = self.comments()[0]
+        self.assertEqual((after["ref"], after["ts"], after["text"]), ("comment-1", before["ts"], "smaller"))
+        self.assertTrue(after["edited"])
+        self.assertEqual(self.lines()[0]["text"], "bigger")
+
+    def test_an_old_row_without_an_id_is_removed_and_edited_by_its_line(self):
+        rows = [{"ts": "t0", "id": "LH1", "verdict": "ok", "text": ""},
+                {"ts": "t1", "id": "LH2", "verdict": "question", "text": "why"}]
+        (self.dir / "comments.jsonl").write_text("{broken\n" + "".join(
+            json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        self.assertEqual(self.post({"event": "remove", "ref": "line:2"})[0], 200)
+        self.assertEqual(self.post({"event": "edit", "ref": "line:3", "text": "why so"})[0], 200)
+        self.assertEqual([(r["ref"], r["text"]) for r in self.comments()], [("line:3", "why so")])
+
+    def test_the_owner_removes_an_agents_comment_but_does_not_edit_it(self):
+        self.say("tester-01", "note", text="slow", author="tester")
+        self.assertEqual(self.post({"event": "edit", "ref": "tester-01", "text": "fast"})[0], 400)
+        self.assertEqual(self.comments()[0]["text"], "slow")
+        self.assertEqual(self.post({"event": "remove", "ref": "tester-01"})[0], 200)
+        self.assertEqual(self.comments(), [])
+
+    def test_bad_changes_are_refused_and_not_written(self):
+        self.say("comment-1", "change", text="bigger")
+        self.say("comment-2")
+        self.post({"event": "remove", "ref": "comment-2"})
+        for body in ({"event": "remove", "ref": "unknown-1"}, {"event": "remove"}, {"event": "remove", "ref": 1},
+                     {"event": "remove", "ref": ["comment-1"]}, {"event": "burn", "ref": "comment-1"},
+                     {"event": None, "ref": "comment-1"}, {"event": ["edit"], "ref": "comment-1"},
+                     {"event": "edit", "ref": "comment-1"}, {"event": "edit", "ref": "comment-1", "text": "  "},
+                     {"event": "edit", "ref": "comment-1", "text": 5}, {"event": "edit", "ref": "comment-2", "text": "x"}):
+            with self.subTest(body=body):
+                self.assertEqual(self.post(body)[0], 400)
+        long = {"event": "edit", "ref": "comment-1", "text": "é" * (serve.MAX_TEXT + 1)}
+        self.assertEqual(self.post(long)[0], 413)
+        self.assertEqual(self.post({"event": "remove", "ref": "comment-1"}, {"Origin": "http://evil.example"})[0], 403)
+        self.assertEqual(len(self.lines()), 3)
+
+    def test_a_used_comment_id_is_refused(self):
+        self.say("comment-1")
+        self.assertEqual(self.post({"id": "LH2", "verdict": "ok", "comment_id": "comment-1"})[0], 400)
+        self.assertEqual(len(self.lines()), 1)
+
+    # --- say.py ---
+
+    def run_say(self, *args: str, stdin: str = "") -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(SCRIPTS / "say.py"), str(self.dir), *args],
+                              input=stdin, capture_output=True, text=True, timeout=30)
+
+    def test_say_posts_an_agents_comment_through_the_server(self):
+        (self.dir / "server.json").write_text(json.dumps({"port": self.port}), encoding="utf-8")
+        done = self.run_say("LH1", "testing", "--as", "tester")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        done = self.run_say("LH1", "fails", "--as", "tester", "--text", "\"Save\" $HOME `x` does not save")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        done = self.run_say("LH1", "fixed", "--as", "session", "--text", "-", stdin="line 1\nline 2\n")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual([(r["author"], r["verdict"], r["text"]) for r in self.comments()],
+                         [("tester", "testing", ""), ("tester", "fails", "\"Save\" $HOME `x` does not save"),
+                          ("session", "fixed", "line 1\nline 2")])
+        self.assertTrue(all(r.get("comment_id") for r in self.lines()))
+
+    def test_say_does_not_write_on_another_page_that_got_the_same_port(self):
+        other = Path(self.tmp.name) / "other"
+        other.mkdir()
+        (other / "server.json").write_text(json.dumps({"port": self.port}), encoding="utf-8")
+        done = subprocess.run([sys.executable, str(SCRIPTS / "say.py"), str(other), "LH1", "passes", "--as", "tester"],
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("another review page", done.stderr)
+        self.assertEqual(self.lines(), [])
+
+    def test_say_reports_a_refusal_and_a_missing_server(self):
+        done = self.run_say("LH1", "passes", "--as", "tester")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("server.json", done.stderr)
+        (self.dir / "server.json").write_text(json.dumps({"port": self.port}), encoding="utf-8")
+        done = self.run_say("LH1", "ok", "--as", "tester")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("verdict must be one of", done.stderr)
+        self.assertEqual(self.run_say("LH1", "passes").returncode, 2)
+        self.assertEqual(self.run_say("LH1", "passes", "--as", "owner").returncode, 2)
+        self.assertEqual(self.lines(), [])
 
     def test_the_page_and_its_screenshots_are_served(self):
         status, data = self.request("GET", "/index.html")
@@ -180,7 +322,7 @@ class LanServerTest(Folder):
         self.server = serve.make_server(self.dir, port=0, quiet=True, lan_ip=self.LAN, bind="127.0.0.1")
         self.server.local_clients = set()
         self.port = self.server.server_address[1]
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread = threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True)
         self.thread.start()
         self.lan = {"Host": f"{self.LAN}:{self.port}"}
 
@@ -246,7 +388,7 @@ class LanServerTest(Folder):
 
     def test_the_lan_host_is_refused_without_lan(self):
         plain = serve.make_server(self.dir, port=0, quiet=True)
-        thread = threading.Thread(target=plain.serve_forever, daemon=True)
+        thread = threading.Thread(target=plain.serve_forever, args=(0.02,), daemon=True)
         thread.start()
         try:
             self.assertIsNone(serve.lan_url(plain))

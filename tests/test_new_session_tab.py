@@ -752,9 +752,9 @@ class VersionAndSkillTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), manifest["version"])
         self.assertGreaterEqual(tuple(int(p) for p in manifest["version"].split(".")), (0, 3, 0))
-        self.assertEqual(manifest["version"], "0.13.1")  # bumped when the description named this skill
+        self.assertEqual(manifest["version"], "0.14.0")  # bumped when review-page got a tester
         market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
-        self.assertEqual(next(p for p in market["plugins"] if p["name"] == "utils")["version"], "0.13.1")
+        self.assertEqual(next(p for p in market["plugins"] if p["name"] == "utils")["version"], "0.14.0")
 
     def test_the_script_knows_nothing_about_captain(self):
         text = NEW_TAB.read_text(encoding="utf-8")

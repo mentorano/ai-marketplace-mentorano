@@ -3,10 +3,16 @@
 
 Usage: serve.py <review folder> [--port N] [--lan]     (no --port, or 0: a free port)
 
-Serves the folder read-only. POST /comments with {"id", "verdict", "text", "comment_id"} appends
-{"ts", "id", "verdict", "text", "comment_id"} to <folder>/comments.jsonl; GET /comments returns every
-row. `comment_id` is the page's own unique ID of the comment (8–64 letters, digits or `-`, else 400);
-a POST without it is stored without it, as the rows written before it existed.
+Serves the folder read-only. POST /comments with {"id", "verdict", "text", "comment_id", "author"}
+appends the comment with its time to <folder>/comments.jsonl. `comment_id` is the page's own unique
+ID of the comment (8–64 letters, digits or `-`, not used yet, else 400); a POST without it is stored
+without it, as the rows written before it existed. `author` is tester or session (say.py), with an
+agent's own verdicts; without it the comment is the owner's. `folder`, when sent, must be this
+review folder: after a restart the port of a stopped page can belong to another one.
+POST /comments with {"event": remove | restore | edit, "ref", "text" (edit)} changes an earlier
+comment by appending the change; a change that changes nothing writes nothing. Only the owner's
+comments can be edited. GET /comments returns the comments that stand now, each with its `ref` and
+`author`.
 `id` must be a section of sections.json and `verdict` one of its mode (review: ok, change,
 question; accept: Works, Problem, question); a verdict that needs a text (all but ok and Works)
 with an empty one is refused (400); a text over MAX_TEXT characters is refused (413), never cut.
@@ -34,8 +40,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from review_common import (COMMENTS, SECTIONS, SERVER, BadInput, load_sections, mode_of, needs_text,
-                           read_comments, verdicts)
+from review_common import (AGENTS, COMMENTS, EVENTS, OWNER, SECTIONS, SERVER, BadInput, all_comments,
+                           apply_change, load_sections, mode_of, needs_text, read_comments,
+                           standing_comments, verdicts)
 
 HOST = "127.0.0.1"
 ANY = "0.0.0.0"
@@ -44,6 +51,10 @@ MAX_TEXT = 20_000
 COMMENT_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 # room for MAX_TEXT characters at their longest JSON form (\uXXXX\uXXXX, 12 bytes) plus the rest
 MAX_BODY = 12 * MAX_TEXT + 10_000
+
+
+class Refused(ValueError):
+    """A comment or a change the server does not take; the message goes back to the sender."""
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -120,8 +131,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not self._local_request():
             return self._json(403, {"error": "local requests only"})
         if self.path.split("?")[0] == "/comments":
-            rows = [{k: v for k, v in row.items() if k != "line"} for row in read_comments(self.folder)]
-            return self._json(200, rows)
+            return self._json(200, [public(c) for c in standing_comments(read_comments(self.folder))])
         return super().do_GET()
 
     def do_HEAD(self):
@@ -146,38 +156,84 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(400, {"error": "bad json"})
         if not isinstance(data, dict):
             return self._json(400, {"error": "an object is needed"})
-        sid, verdict, text = data.get("id"), data.get("verdict"), data.get("text", "")
+        text = data.get("text", "")
         if not isinstance(text, str):
             return self._json(400, {"error": "text must be a string"})
         text = text.strip()
         if len(text) > MAX_TEXT:  # refused, not cut: the page keeps the owner's text in its box
             return self._json(413, {"error": f"text over {MAX_TEXT} characters"})
-        error = self._comment_error(sid, verdict, text) or comment_id_error(data)
-        if error:
-            return self._json(400, {"error": error})
-        row = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "id": sid,
-               "verdict": verdict, "text": text}
+        try:
+            # one writer at a time: what a change is checked against is still so when it is written
+            with self.lock:
+                comment = self._change(data, text) if "event" in data else self._comment(data, text)
+        except Refused as error:
+            return self._json(400, {"error": str(error)})
+        return self._json(200, comment)
+
+    def _comment(self, data: dict, text: str) -> dict:
+        """Store a new comment; the comment as GET gives it."""
+        if data.get("folder", str(self.folder)) != str(self.folder):
+            raise Refused("this port serves another review page")
+        author = data.get("author", OWNER)
+        if not isinstance(author, str) or author not in (OWNER, *AGENTS):
+            raise Refused(f"author must be one of {', '.join(AGENTS)}")
+        self._check_comment({**data, "author": author}, text)
+        check_comment_id(data)
+        comments = all_comments(read_comments(self.folder))
+        if "comment_id" in data and any(c["ref"] == data["comment_id"] for c in comments):
+            raise Refused("comment_id is already used")
+        row = {"ts": now(), "id": data["id"], "verdict": data["verdict"], "text": text}
         if "comment_id" in data:
             row["comment_id"] = data["comment_id"]
+        if author != OWNER:
+            row["author"] = author
         self._append(row)
-        return self._json(200, row)
+        return public(all_comments(read_comments(self.folder))[-1])
+
+    def _change(self, data: dict, text: str) -> dict:
+        """Store a change of an earlier comment, unless it changes nothing; the comment after it."""
+        event, ref = data["event"], data.get("ref")
+        if event not in EVENTS:
+            raise Refused(f"event must be one of {', '.join(EVENTS)}")
+        comment = next((c for c in all_comments(read_comments(self.folder)) if c["ref"] == ref), None)
+        if comment is None:
+            raise Refused("unknown comment")
+        change = {"ts": now(), "event": event, "ref": ref, "id": comment.get("id")}
+        if event == "edit":
+            self._check_edit(comment, text)
+            change["text"] = text
+            changes = text != comment.get("text")
+        else:
+            changes = bool(comment.get("removed")) == (event == "restore")
+        if changes:
+            self._append(change)
+            apply_change(comment, change)
+        return public(comment)
+
+    def _check_edit(self, comment: dict, text: str) -> None:
+        if comment.get("removed"):
+            raise Refused("the comment is removed")
+        if comment["author"] != OWNER:
+            raise Refused("only the owner's comments can be edited")
+        self._check_comment(comment, text)
 
     def _append(self, row: dict) -> None:
+        """Called with the lock held."""
         line = (json.dumps(row, ensure_ascii=False) + "\n").encode("utf-8")
-        with self.lock, open(self.folder / COMMENTS, "ab+") as log:
+        with open(self.folder / COMMENTS, "ab+") as log:
             log.write(end_of_cut_line(log) + line)  # append mode: the write goes to the end whatever was read
 
-    def _comment_error(self, sid, verdict, text: str) -> str | None:
-        """Why sections.json, read once now, refuses this comment; None when it takes it."""
+    def _check_comment(self, comment: dict, text: str) -> None:
+        """Refused when sections.json, read once now, does not take this comment with this text."""
+        sid, verdict, author = comment.get("id"), comment.get("verdict"), comment["author"]
         data = self._sections()
         if data is None or not isinstance(sid, str) or sid not in {s["id"] for s in data["sections"]}:
-            return "unknown section id"
+            raise Refused("unknown section id")
         mode = mode_of(data)
-        if verdict not in verdicts(mode):
-            return f"verdict must be one of {', '.join(verdicts(mode))}"
-        if needs_text(mode, verdict) and not text:
-            return f'"{verdict}" needs a text'
-        return None
+        if verdict not in verdicts(mode, author):
+            raise Refused(f"verdict must be one of {', '.join(verdicts(mode, author))}")
+        if needs_text(mode, verdict, author) and not text:
+            raise Refused(f'"{verdict}" needs a text')
 
     def _sections(self) -> dict | None:
         # read once at every POST: a rebuilt page needs no restart
@@ -195,12 +251,20 @@ def end_of_cut_line(log) -> bytes:
     return b"" if log.read(1) == b"\n" else b"\n"
 
 
-def comment_id_error(data: dict) -> str | None:
-    """Why the page's comment ID is refused; None when the field is absent or fits (null does not)."""
+def check_comment_id(data: dict) -> None:
+    """The page's comment ID may be absent; when present it must fit (null does not)."""
     comment_id = data.get("comment_id")
-    if "comment_id" not in data or (isinstance(comment_id, str) and COMMENT_ID.fullmatch(comment_id)):
-        return None
-    return "comment_id must be 8-64 letters, digits or -"
+    if "comment_id" in data and not (isinstance(comment_id, str) and COMMENT_ID.fullmatch(comment_id)):
+        raise Refused("comment_id must be 8-64 letters, digits or -")
+
+
+def now() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def public(comment: dict) -> dict:
+    """A comment as the page gets it."""
+    return {k: v for k, v in comment.items() if k != "line"}
 
 
 def cookie_name(server) -> str:

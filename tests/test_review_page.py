@@ -12,6 +12,7 @@ from __future__ import annotations
 import html
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -119,6 +120,23 @@ class BuildTest(Folder):
         self.assertIn("<pre>- old\n+ new</pre>", page)
         self.assertIn("<title>Review — the dialogs</title>", page)
 
+    def test_a_section_says_what_was_tested_and_what_was_not(self):
+        data = sections()
+        data["sections"][0].update(tested="Chrome 390×844: <b>saves</b>.", not_tested="a real phone.")
+        data["sections"][1].update(not_tested="dev and prod.")
+        self.write(data)
+        self.assertEqual(build.build(self.dir)[0], 0)
+        page = self.page()
+        self.assertIn('<div class="tests"><b>Tested:</b> Chrome 390×844: &lt;b&gt;saves&lt;/b&gt;. '
+                      '<b>Not tested:</b> a real phone.</div>', page)
+        self.assertIn('<div class="tests"><b>Not tested:</b> dev and prod.</div>', page)
+        self.assertEqual(page.count('<div class="tests">'), 2)
+        data["sections"][0]["tested"] = ["Chrome"]
+        self.write(data)
+        code, text = build.build(self.dir)
+        self.assertEqual(code, 2)
+        self.assertIn("sections[0].tested", text)
+
     def test_a_page_without_mode_is_a_review_page(self):
         build.build(self.dir)
         page = self.page()
@@ -183,6 +201,24 @@ class BuildTest(Folder):
         data["mode"] = "review"
         self.write_accept(data)
         self.assertEqual(build.build(self.dir)[0], 0)
+
+    def test_a_build_that_changes_nothing_leaves_the_page_alone(self):
+        build.build(self.dir)
+        index = self.dir / "index.html"
+        os.utime(index, (1_000_000_000, 1_000_000_000))
+        self.assertEqual(build.build(self.dir)[0], 0)
+        self.assertEqual(index.stat().st_mtime, 1_000_000_000)  # an open page reloads on a newer file
+        data = sections()
+        data["title"] = "Other"
+        self.write(data)
+        build.build(self.dir)
+        self.assertGreater(index.stat().st_mtime, 1_000_000_000)
+        # a browser sees whole seconds: a second build within one still counts as newer
+        first = int(index.stat().st_mtime)
+        self.write(sections())
+        build.build(self.dir)
+        self.assertGreater(int(index.stat().st_mtime), first)
+        self.assertEqual([p.name for p in self.dir.iterdir() if "index" in p.name], ["index.html"])
 
     def test_a_missing_screenshot_writes_nothing(self):
         (self.dir / "LH1" / "dialog 390x844.png").unlink()
@@ -279,6 +315,73 @@ class CommentsReportTest(Folder):
         self.assertNotIn("no comment", out)
         self.assertTrue(out.rstrip().endswith("## Not tested\n- PR2 — The rating\n- PR3 — The ban"), out)
 
+class CommentChangesReportTest(Folder):
+    """comments.py on a file with agents' comments and with removed, restored and edited ones."""
+
+    def log(self, *rows: dict) -> None:
+        (self.dir / "comments.jsonl").write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+
+    @staticmethod
+    def row(n: int, verdict: str, **more) -> dict:
+        return {"ts": f"t{n}", "id": "LH1", "verdict": verdict, "text": "", "comment_id": f"comment-{n}", **more}
+
+    @staticmethod
+    def change(event: str, n: int, **more) -> dict:
+        return {"ts": "t9", "event": event, "ref": f"comment-{n}", "id": "LH1", **more}
+
+    def test_an_agents_comment_is_named_and_is_never_the_last_verdict(self):
+        self.log(self.row(1, "change", text="bigger"), self.row(2, "passes", author="tester"),
+                 self.row(3, "fixed", text="it is big now", author="session"),
+                 self.row(4, "passes", id="LH2", author="tester"))
+        out = comments.report(self.dir, since=1)
+        self.assertIn("## LH1 — The reset dialog\nLast: change\n- L1 t1 **change**: bigger\n"
+                      "- L2 [new] t2 [tester] **passes**\n- L3 [new] t3 [session] **fixed**: it is big now\n", out)
+        self.assertIn("## LH2 — Privacy\nLast: no comment\n- L4 [new] t4 [tester] **passes**", out)
+
+    def test_an_accept_section_only_an_agent_tested_is_still_not_tested(self):
+        self.write_accept()
+        self.log(self.row(1, "passes", id="PR1", author="tester"), self.row(2, "Works", id="PR2"),
+                 self.row(3, "Works", id="PR3"), {"ts": "t4", "event": "remove", "ref": "comment-3", "id": "PR3"})
+        out = comments.report(self.dir)
+        self.assertIn("## PR1 — The login\nLast: Not tested\n", out)
+        self.assertTrue(out.rstrip().endswith("## Not tested\n- PR1 — The login\n- PR3 — The ban"), out)
+
+    def test_a_removed_comment_falls_back_to_the_one_before(self):
+        self.log(self.row(1, "change", text="bigger"), self.row(2, "ok"), self.change("remove", 2))
+        out = comments.report(self.dir)
+        self.assertTrue(out.startswith("Lines: 3\n"), out)
+        self.assertIn("Last: change\n- L1 [new] t1 **change**: bigger\n\n", out)
+
+    def test_a_change_of_a_comment_already_read_is_new(self):
+        first = [self.row(1, "change", text="bigger"), self.row(2, "question", text="why"), self.row(3, "ok"), self.change("remove", 3)]
+        self.log(*first, self.change("remove", 1), self.change("edit", 2, text="why so"), self.change("restore", 3))
+        out = comments.report(self.dir, since=4)
+        self.assertIn("- L1 [new] t1 **change** (removed): bigger\n"
+                      "- L2 [new] t2 **question** (edited): why so\n"
+                      "- L3 [new] t3 **ok** (restored)\n", out)
+        self.assertIn("Last: ok\n", out)
+        # read again after that: nothing is new and the removed one is gone
+        again = comments.report(self.dir, since=7)
+        self.assertNotIn("[new]", again)
+        self.assertNotIn("bigger", again)
+        self.assertIn("- L2 t2 **question** (edited): why so", again)
+
+    def test_a_comment_written_and_removed_between_two_reads_is_not_shown(self):
+        self.log(self.row(1, "change", text="by mistake"), self.change("remove", 1),
+                 self.row(2, "ok"), self.change("remove", 2), self.change("restore", 2))
+        out = comments.report(self.dir)
+        self.assertNotIn("by mistake", out)
+        self.assertIn("- L3 [new] t2 **ok**\n", out + "\n")
+
+    def test_broken_changes_are_ignored(self):
+        self.log(self.row(1, "ok"), {"event": "remove", "ref": ["x"]}, {"event": "remove"}, {"event": {"a": 1}, "ref": "comment-1"},
+                 {"event": "edit", "ref": "comment-1", "text": 5}, self.change("remove", 7), self.row(8, "ok", author=["x"]))
+        out = comments.report(self.dir)
+        self.assertIn("Last: ok\n- L1 [new] t1 **ok**\n", out)
+        self.assertNotIn("No section", out)
+
+
 class UtilsSkillTextTest(unittest.TestCase):
     """The utils:review-page skill: when a normal session starts a page and how it ends it."""
 
@@ -350,6 +453,31 @@ class UtilsSkillTextTest(unittest.TestCase):
     def test_the_page_is_never_published(self):
         self.assertIn("The page and its files are never a claude.ai artifact, never committed, "
                       "never published", self.flat_body)
+
+    def test_the_tester_starts_for_working_behaviour_or_when_everything_is_asked_for(self):
+        for needle in ("only when the page has working behaviour to test", '"test everything"', "every section",
+                       "`tester-prompt.md`", '`model: "opus"`', '`effort: "medium"`',
+                       "check each finding in the code before you fix it", "scripts/say.py"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.flat_body)
+
+    def test_the_page_is_ordered_for_the_owner_and_kept_up_to_date(self):
+        for needle in ("First the items that need the owner's opinion", '"My choice: …"', '"After your comment: …"',
+                       '"Fixed after the test: …"', "`tested` and `not_tested`"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.flat_body)
+
+    def test_an_agents_comment_is_never_the_owners_answer(self):
+        self.assertIn("Rows marked [tester] or [session] are never the owner's answer", self.flat_body)
+        self.assertIn("a row marked (removed) closes that request", self.flat_body)
+
+    def test_the_tester_prompt_holds_its_limits(self):
+        text = " ".join((SCRIPTS.parent / "tester-prompt.md").read_text(encoding="utf-8").split())
+        for needle in ("say.py", "--as tester", "before you start a section", "Do not trust the page",
+                       "Change no code", "Commit nothing", "only the test data you made", "file:line",
+                       "Never write all the comments at the end", "skipped"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, text)
 
     def test_no_captain_run_state_in_a_normal_session(self):
         self.assertNotIn("run.md", self.text)

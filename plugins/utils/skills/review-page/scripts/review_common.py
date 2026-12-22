@@ -1,8 +1,11 @@
-"""Shared by build.py, serve.py and comments.py of the owner review page.
+"""Shared by build.py, serve.py, comments.py and say.py of the owner review page.
 
 The review folder holds sections.json (the input), index.html (built), the screenshots, and
-comments.jsonl (one JSON object per line: ts, id, verdict, text, and comment_id on rows the page
-sent with one). Standard library only.
+comments.jsonl, which is only ever appended to. One JSON object per line, of two kinds:
+  a comment: ts, id, verdict, text, comment_id (absent on old rows), author (tester or session;
+             absent: the owner);
+  a change of an earlier comment: ts, event (remove, restore or edit), ref, id, text (edit only).
+`ref` is the comment's comment_id, or `line:<n>` when it has none. Standard library only.
 """
 from __future__ import annotations
 
@@ -19,6 +22,12 @@ MODES = {
     "accept": (("Works", "ok", False), ("Problem", "chg", True), ("question", "q", True)),
 }
 NOT_TESTED = "Not tested"
+OWNER = "owner"
+AGENTS = {"tester": "tester", "session": "session"}  # stored author -> its label in the report
+# an agent's own words, the same in both modes and none of them a word of the owner
+AGENT_VERDICTS = (("testing", "run", False), ("passes", "ok", False), ("fixed", "ok", True),
+                  ("note", "q", True), ("fails", "chg", True), ("skipped", "q", True))
+EVENTS = ("remove", "restore", "edit")
 # R19: two capital letters and a number (LH1, KD12)
 ID_RE = re.compile(r"[A-Z]{2}\d+")
 
@@ -65,7 +74,7 @@ def load_sections(path: Path) -> dict:
                 continue
             if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
                 problems.append(f"{where}.{key}: a string or a list of strings is needed")
-        for key in ("look", "code", "task"):
+        for key in ("look", "code", "task", "tested", "not_tested"):
             if key in section and not isinstance(section[key], str):
                 problems.append(f"{where}.{key}: a string is needed")
         for key in ("links", "shots"):
@@ -107,12 +116,16 @@ def mode_of(data: dict) -> str:
     return data.get("mode", "review")
 
 
-def verdicts(mode: str) -> tuple[str, ...]:
-    return tuple(word for word, _, _ in MODES[mode])
+def verdict_table(mode: str, author: str = OWNER) -> tuple:
+    return MODES[mode] if author == OWNER else AGENT_VERDICTS
 
 
-def needs_text(mode: str, verdict: str) -> bool:
-    return any(word == verdict and need for word, _, need in MODES[mode])
+def verdicts(mode: str, author: str = OWNER) -> tuple[str, ...]:
+    return tuple(word for word, _, _ in verdict_table(mode, author))
+
+
+def needs_text(mode: str, verdict: str, author: str = OWNER) -> bool:
+    return any(word == verdict and need for word, _, need in verdict_table(mode, author))
 
 
 def safe_relative(src: str) -> bool:
@@ -164,3 +177,37 @@ def parse_comments(text: str) -> list[dict]:
         if isinstance(row, dict):
             rows.append({**row, "line": number})
     return rows
+
+
+def all_comments(rows: list[dict]) -> list[dict]:
+    """The comments of parsed rows with every later change applied, in the order they were
+    written; each has `ref`, `author`, and `removed` or `edited` when true. A change that names
+    no known comment, or is broken, does nothing."""
+    comments = []
+    for row in rows:
+        if "event" not in row:
+            comments.append({**row, "ref": ref_of(row), "author": row.get("author", OWNER)})
+            continue
+        for comment in (c for c in comments if c["ref"] == row.get("ref")):
+            apply_change(comment, row)
+    return comments
+
+
+def ref_of(row: dict) -> str:
+    comment_id = row.get("comment_id")
+    return comment_id if isinstance(comment_id, str) and comment_id else f"line:{row['line']}"
+
+
+def apply_change(comment: dict, change: dict) -> None:
+    event = change["event"]
+    if event == "remove":
+        comment["removed"] = True
+    elif event == "restore":
+        comment.pop("removed", None)
+    elif event == "edit" and isinstance(change.get("text"), str):
+        comment.update(text=change["text"], edited=True)
+
+
+def standing_comments(rows: list[dict]) -> list[dict]:
+    """The comments that are not removed."""
+    return [c for c in all_comments(rows) if not c.get("removed")]

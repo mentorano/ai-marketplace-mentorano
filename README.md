@@ -284,7 +284,9 @@ Small helpers for working with Claude Code.
 - `review-page` serves a local page with one section per item and its
   screenshots, on 127.0.0.1 and with `--lan` for your phone. You comment per
   section (`ok`, `change`, `question`) and say "done"; the session reads the
-  comments and turns them into fixes. In accept mode you test deployed changes
+  comments and turns them into fixes. You can remove any comment and edit your
+  own. A separate tester agent checks the working behaviour first and writes its
+  progress on the page, marked as its own. In accept mode you test deployed changes
   and mark each `Works` or `Problem`. The page is never published and grants no
   merge or push.
   See [`plugins/utils/skills/review-page/SKILL.md`](plugins/utils/skills/review-page/SKILL.md).
