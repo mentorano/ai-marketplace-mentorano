@@ -266,6 +266,46 @@ class WritingSkillsTest(unittest.TestCase):
         self.assertIn("https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices", self.flat)
 
 
+class PlainToneTest(unittest.TestCase):
+    """utils 0.15.0: current models follow a plain rule with its reason; shouting makes them over-apply it."""
+
+    NAMES = ("systematic-debugging", "test-driven-development", "writing-skills")
+
+    def test_the_rules_are_said_at_normal_volume(self):
+        for name in self.NAMES:
+            with self.subTest(skill=name):
+                text = read(SKILLS / name / "SKILL.md")
+                self.assertNotRegex(text, r"\b(MUST|NEVER|ALWAYS|MANDATORY|IMPORTANT|STOP|ESPECIALLY)\b")
+                self.assertNotRegex(text, r"(?i)iron law|red flags|spirit of|no exceptions")
+
+    def test_no_reference_file_teaches_to_shout_or_to_delete_working_code(self):
+        self.assertFalse((SKILLS / "writing-skills" / "references" / "persuasion-principles.md").exists())
+        for path in sorted((SKILLS / "writing-skills" / "references").glob("*.md")):
+            with self.subTest(file=path.name):
+                self.assertNotRegex(read(path), r"(?i)delete (it|code|200|means)|start over|YOU MUST|red flags|bulletproof\b")
+
+    def test_an_exception_to_tdd_is_the_owners(self):
+        self.assertIn("Ask your human partner before you skip it", flat(SKILLS / "test-driven-development" / "SKILL.md"))
+
+    def test_working_code_is_never_deleted_for_the_order_of_work(self):
+        text = flat(SKILLS / "test-driven-development" / "SKILL.md")
+        self.assertNotRegex(text, r"(?i)delete (it|code|means)|start over")
+        self.assertIn("Keep the code", text)
+        self.assertIn("take the change out, watch the test fail, put the change back", text)
+
+    def test_the_substance_stayed(self):
+        tdd = flat(SKILLS / "test-driven-development" / "SKILL.md")
+        for needle in ("Write the test first", "watch it fail", "project's suite, not just your file"):
+            self.assertIn(needle, tdd)
+        debugging = flat(SKILLS / "systematic-debugging" / "SKILL.md")
+        for needle in ("Find the root cause before you fix anything", "After three failed fixes",
+                       "root-cause-tracing.md", "One change at a time"):
+            self.assertIn(needle, debugging)
+        writing = flat(SKILLS / "writing-skills" / "SKILL.md")
+        self.assertIn("Start with the plain rule and its reason", writing)
+        self.assertIn("references/bulletproofing.md", writing)
+
+
 class WiringTest(unittest.TestCase):
     """The README lists the skills and this repository turns superpowers off."""
 

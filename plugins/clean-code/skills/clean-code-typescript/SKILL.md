@@ -1,12 +1,12 @@
 ---
 name: clean-code-typescript
-description: Use when editing .ts or .tsx files or when TypeScript, React, hooks, components, Vite, or vitest are part of the task. The TypeScript and React shape of the clean-code rules, with the layer defaults for a React app and the per-layer smells that no linter catches.
+description: Use when .ts or .tsx files are cleaned with the clean-code skill as the last step of a task (its use cases are done, its tests pass and its review is through), or for their refactor, code review or audit; covers TypeScript, React, hooks, components, Vite, or vitest. Not at the start of a feature or a fix. The TypeScript and React shape of the clean-code rules, with the layer defaults for a React app and the per-layer smells that no linter catches.
 ---
 
 # Clean Code — TypeScript and React
 
-Companion to the `clean-code` skill. That skill owns the process (measure
-before, write, measure after, verify, three review passes, report) and
+Companion to the `clean-code` skill. That skill owns the process (it runs last,
+on working code: measure, clean, measure again, verify, three review passes, report) and
 `architecture.md` with the four architecture phases. This one says what the
 rules look like in TypeScript and React and which smell lives in which
 layer of a React app. Rules that `tsc --strict`, typescript-eslint

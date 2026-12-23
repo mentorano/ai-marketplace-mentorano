@@ -1,6 +1,6 @@
 ---
 name: clean-code
-description: Use when writing, modifying, or refactoring source code in any language, reviewing a diff or file for quality, auditing a codebase's code structure, or identifying where code quality should improve. Also use for "clean code", "refactor", "code smells", "is this clean", and Clean Architecture dependency audits. Measures function length, complexity, parameters, nesting, file size, and configured import boundaries before and after changes. System architecture selection, runtime/data boundaries and operational trade-offs belong to architecture-fundamentals.
+description: Use when a task is at its last step - its use cases are done, its tests pass and its review is through - or for a refactor that keeps behaviour, reviewing a diff or file for quality, auditing a codebase's code structure, or identifying where code quality should improve. Also use for "clean code", "refactor", "code smells", "is this clean", and Clean Architecture dependency audits. Measures function length, complexity, parameters, nesting, file size, and configured import boundaries before and after the cleanup. Not at the start of a feature or a fix. System architecture selection, runtime/data boundaries and operational trade-offs belong to architecture-fundamentals.
 ---
 
 # Clean Code
@@ -9,7 +9,7 @@ description: Use when writing, modifying, or refactoring source code in any lang
 
 Code that works and code that stays workable are different deliverables.
 This skill is the second one. It has three parts: a process that measures
-the code before and after the change with two scripts (`measure.py` for the
+the code before and after the cleanup with two scripts (`measure.py` for the
 shape of functions and files, `boundaries.py` for the import graph), a
 short set of rules that do not depend on the language, and three review
 passes that run before the task is reported done.
@@ -26,7 +26,11 @@ runtime isolation, independent deployment, or system fitness.
 
 ## When to Use
 
-- Any task that creates or edits source code, before the first edit.
+- Last in a task that creates or edits source code: the use cases of the
+  task are done, their tests pass and the review of the code is through.
+  Not before: these rules are large, and loaded at the start they get in the
+  way of the feature. Tests are missing or red → finish that first.
+- A refactor that keeps behaviour. Tests that cover the code come first.
 - Any review of a diff, a file, or a module.
 - The user says "clean", "refactor", "smell", "too long", "too complex",
   "Uncle Bob", "SOLID", or "Clean Architecture".
@@ -53,11 +57,23 @@ A local source edit or import review does not require its full workflow.
 
 ## Process
 
-**1. Measure before.** From the repo root, on the files the task will touch:
+**1. Measure.** The code of the task is written and its tests pass, so the
+before is the merge-base, not the working tree. From the repo root, on the
+files the task touched:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/clean-code/measure.py" <paths> --all
+BASE="$(git merge-base main HEAD)"   # work committed straight on the trunk: the commit before the task
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/clean-code/measure.py" <paths> --changed --base "$BASE" --compare
+git ls-tree -r -z --name-only "$BASE" -- <paths> |
+  xargs -0 python3 "${CLAUDE_PLUGIN_ROOT}/skills/clean-code/measure.py" --at "$BASE" --all
 ```
+
+The first command judges the change. Its `new-over`, `crossed`, `suppressions-up` and `grew` rows are the list to
+clean; step 3 has the flags. It leaves out a function that is under every
+threshold before and after, so the second command takes the full before-table
+for the report. `git ls-tree` gives it only the files that existed then: a
+new file has no before, and a task with only new files skips this command.
+Do not measure a "before" on code that already holds the change.
 
 `CLAUDE_PLUGIN_ROOT` is set by Claude Code to this plugin's directory. Use
 it; a hard-coded path does not exist for a plugin install. If
@@ -116,17 +132,11 @@ Suppressions counted: Kotlin
 `//noinspection`, `NOPMD`, `CHECKSTYLE:OFF`; shell `# shellcheck disable=`. The plugin README
 has the full table.
 
-Run this before the first edit and keep the whole table, not only the
-SUMMARY: the default output lists only offenders, and a clean function you
-are about to touch would otherwise have no before-row. A SUMMARY with
-`functions=0` measured nothing. Do not keep it as a result; fix the paths
-and run again.
-
-When the code is already written before you measure — a later agent, a
-review phase, a check after the fact — the before is the merge-base, not
-the working tree. Nothing needs to be kept on disk: `--compare` in step 3
-reads the merge-base from git. Do not measure a "before" on code that
-already holds the change.
+For a refactor with no change yet, measure before its first edit with
+`<paths> --all` and keep the whole table, not only the SUMMARY: the default
+output lists only offenders, and a clean function you are about to touch
+would otherwise have no before-row. A SUMMARY with `functions=0` measured
+nothing. Do not keep it as a result; fix the paths and run again.
 
 When the task touches more than one file or adds an import, run the second
 script too, on the package root, not on the touched files alone:
@@ -142,19 +152,24 @@ needs the whole package because a cycle is not a property of one file, and
 one package per run. A SUMMARY with every count at 0 next to a note on
 stderr measured nothing: the package is missing an `__init__.py`.
 Python only in this version; a TypeScript tree is a broken run that names
-`dependency-cruiser`. Keep its SUMMARY as a second before-line.
+`dependency-cruiser`. With the change already written, run it
+twice with the same `BASE`: `--at "$BASE"` for the before-rows, and
+`--base "$BASE" --compare` for the verdict, as in step 3.
 
-**2. Write.** Follow the rules below and the language skill.
+**2. Clean.** Follow the rules below and the language skill, on the code of
+the task only. The cleanup changes no behaviour and adds no feature; a bug
+found on the way is fixed on its own, with a failing test first.
 
 **3. Measure after.** Measure the same paths against the before:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/clean-code/measure.py" <paths> --changed --base main --compare
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/clean-code/measure.py" <paths> --changed --base "$BASE" --compare
 ```
 
-`--changed` keeps the files that differ from the merge-base with `--base`
-(default `origin/main`; pass `--base <ref>` when the trunk has another
-name, or the run measures nothing). `--compare` measures those files a
+`BASE` is the one of step 1; set it again, a variable does not last between
+two shell calls. `--changed` keeps the files that differ from the merge-base
+with `--base` (default `origin/main`, which measures nothing when the trunk
+has another name). `--compare` measures those files a
 second time at the merge-base (or at `--compare <ref>`) and judges every
 function and file on its own, because a SUMMARY is a sum and hides a swap:
 one function coming under a threshold and another crossing one leave the
@@ -186,7 +201,7 @@ When `boundaries.py` ran before, or the change touches more than one file,
 run it with `--compare` over the whole package:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/clean-code/boundaries.py" <package root> --base main --compare
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/clean-code/boundaries.py" <package root> --base "$BASE" --compare
 ```
 
 It prints the after report, a `BEFORE` line with the merge-base SUMMARY,
@@ -236,7 +251,7 @@ extract the helper, flatten the nesting, then measure again. Not worse is
 the floor; the Boy Scout Rule asks for a little cleaner, so bring a touched
 function under a threshold when the change is small.
 
-**4. Verify.** Run the project's format and lint gate and the tests that
+**4. Verify.** Run again the project's format and lint gate and the tests that
 cover the touched files. If the project's `CLAUDE.md` names a gate or a
 test command, that is the gate. Name the commands and their results in the
 report. A green measurement proves shape, not behaviour.

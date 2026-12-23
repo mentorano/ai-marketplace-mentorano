@@ -534,11 +534,11 @@ class SkillTextTest(unittest.TestCase):
 
     def test_the_version_agrees_in_both_manifests(self):
         plugin = json.loads((SCRIPTS.parents[2] / ".claude-plugin" / "plugin.json").read_text())
-        self.assertEqual(plugin["version"], "0.10.0")
+        self.assertEqual(plugin["version"], "0.11.1")
         self.assertIn("gemini", plugin["keywords"])
         market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
         entry = next(p for p in market["plugins"] if p["name"] == "3amigos")
-        self.assertEqual(entry["version"], "0.10.0")
+        self.assertEqual(entry["version"], "0.11.1")
         self.assertEqual(entry["description"], plugin["description"])
 
     def test_setup_runs_the_project_scan_script_not_a_shell_search(self):

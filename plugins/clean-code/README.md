@@ -31,12 +31,12 @@ which asks for cleaner, not merely no worse.
 
 | Skill | Loads when | Carries |
 |---|---|---|
-| `clean-code` | any source edit or review, and a code-structure or Clean Architecture dependency audit | the process, the audit mode, the language-agnostic rules, three review passes, `architecture.md`, `rationalizations.md`, `measure.py`, `boundaries.py` |
+| `clean-code` | the code of a task works, its tests pass and its review is through; a refactor, a review, and a code-structure or Clean Architecture dependency audit | the process, the audit mode, the language-agnostic rules, three review passes, `architecture.md`, `rationalizations.md`, `measure.py`, `boundaries.py` |
 | `architecture-fundamentals` | system architecture decisions or reviews, service/data boundaries, style selection and operational trade-offs | prioritized characteristics, coupling and data ownership, contextual style comparison, risks, ADRs and fitness functions; references based on Richards and Ford's second edition |
-| `clean-code-python` | `.py` files, FastAPI, SQLAlchemy, Pydantic, pytest | Python shape of the rules, FastAPI layer defaults, per-layer smells |
-| `clean-code-typescript` | `.ts` / `.tsx`, React, hooks, Vite, vitest | TypeScript shape of the rules, React layer defaults, per-layer smells |
-| `clean-code-kotlin` | `.kt` / `.kts`, Android, Compose, coroutines, Gradle Kotlin scripts, Kotest | Kotlin shape of the rules, Android layer defaults, per-layer smells |
-| `clean-code-swift` | `.swift`, SwiftUI, Swift concurrency, TCA, XCTest | Swift shape of the rules, SwiftUI and TCA layer defaults, per-layer smells |
+| `clean-code-python` | with `clean-code`: `.py` files, FastAPI, SQLAlchemy, Pydantic, pytest | Python shape of the rules, FastAPI layer defaults, per-layer smells |
+| `clean-code-typescript` | with `clean-code`: `.ts` / `.tsx`, React, hooks, Vite, vitest | TypeScript shape of the rules, React layer defaults, per-layer smells |
+| `clean-code-kotlin` | with `clean-code`: `.kt` / `.kts`, Android, Compose, coroutines, Gradle Kotlin scripts, Kotest | Kotlin shape of the rules, Android layer defaults, per-layer smells |
+| `clean-code-swift` | with `clean-code`: `.swift`, SwiftUI, Swift concurrency, TCA, XCTest | Swift shape of the rules, SwiftUI and TCA layer defaults, per-layer smells |
 | `clean-code-logging` | fix, audit or standardize application logs | Python JSON/GCP, readable browser console output, short fixed messages, named trailing values, stability ordering, privacy and runtime checks |
 | `test-optimize` | faster or leaner tests without weaker testing: shared setups, parallel runs, shorter waits | use cases as the invariant, baseline and profile, merge and table rules, seven proof gates (use case IDs, executed tests, coverage, check-by-check review, mutations, a 10-run stress of the whole set, dropped-test table) |
 | `e2e-use-cases` | use cases in `docs/testing`, e2e for each, runs on the test environment and production | use case file shape and tags, the e2e to use case map, the address as an argument, the run's own data, a register of what the run creates, cleanup on every exit and a row-by-row check, production only for the use cases tagged for it, the pass by hand after green e2e |

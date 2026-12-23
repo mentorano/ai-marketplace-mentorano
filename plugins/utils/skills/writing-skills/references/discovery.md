@@ -192,9 +192,9 @@ wc -w skills/path/SKILL.md
 
 **When writing documentation that references other skills:**
 
-Use skill name only, with explicit requirement markers:
-- ✅ Good: `**REQUIRED SUB-SKILL:** Use utils:test-driven-development`
-- ✅ Good: `**REQUIRED BACKGROUND:** You MUST understand utils:systematic-debugging`
+Use skill name only, and say whether it is needed and when:
+- ✅ Good: ``Run `utils:test-driven-development` for the failing test``
+- ✅ Good: ``Read `utils:systematic-debugging` first when you do not know it``
 - ❌ Bad: `See skills/testing/test-driven-development` (unclear if required)
 - ❌ Bad: `@skills/testing/test-driven-development/SKILL.md` (force-loads, burns context)
 

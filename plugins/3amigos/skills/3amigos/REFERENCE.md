@@ -94,14 +94,15 @@ These were verified on 2026-11-18 with agy 1.5.11.
 
 ## Choosing the panel
 
-Research of 2026-11-18. Marks: [P] = read on a primary page, [S] = secondary or vendor claim,
+Research of 2026-11-18; the first two rows and the note on Opus checked again on 2026-12-23, after Claude Opus 5.6 (the alias
+`opus`). The other rows were not checked again. Marks: [P] = read on a primary page, [S] = secondary or vendor claim,
 [A] = assumption. The default panel stays `codex`, `gemini`, `fable`: Opus does the main work
 in most sessions, so it is not a default voter. The table says when to swap a voter in.
 
 | Task class | Panel | Why |
 |---|---|---|
-| Design, architecture, spec critique | `opus` · `codex` · `gemini` | Opus leads the AA Intelligence Index v5 (27.10.2026) and HLE with tools [P]; worth swapping in for Fable here |
-| Code-related triage (bugs, findings) | `opus` · `codex` · `gemini` | Opus leads FrontierCode 2.0 and Terminal-Bench 4.0 [P, vendor]; Fable 5.2 instead of Gemini only when raw code strength beats diversity [S] |
+| Design, architecture, spec critique | `opus` · `codex` · `gemini` | Opus 5.6 leads the AA Intelligence Index v5.1 (21.12.2026): 65, Fable 5.2 62, Codex's Astra 61 (all at `max`), Gemini 4 Neon 59 (`xhigh`) [P]; worth swapping in for Fable here |
+| Code-related triage (bugs, findings) | `opus` · `codex` · `gemini` | Opus 5.6 leads Terminal-Bench 4.1 (73%) and FrontierCode-AA 2.0 (51%, Fable 5.2 49%) in AA's runs of 21.12.2026 [P]; Fable 5.2 instead of Gemini only when raw code strength beats diversity [S] |
 | Product, UX, naming, creative | default | Gemini leads human preference on Arena (11.11.2026) [P]; Fable strong at creative work [S] |
 | Writing in Bulgarian | `gemini` · `opus` · `fable` | No current eval of these models in Bulgarian found [A]; a native speaker checks the text |
 | Factual, current events | default | Codex, `agy` and the Claude agents may search the web; the Gemini fallback (Vertex or key) cannot, and Gemini usually answers through it [A] |
@@ -112,6 +113,11 @@ in most sessions, so it is not a default voter. The table says when to swap a vo
   prefers models like itself (Goel et al. 2025, arXiv 2502.04313 [P]; measured on
   classification, not free text). So keep at least one voter from each provider when the
   task allows it.
+- Opus 5.6 is not first everywhere: Astra leads Terminal-Bench-Science (83% against 78%) and FrontierPhysics by a point,
+  and Opus 5.6 is under Opus 5.5 on AA-Briefcase, long knowledge work (AA, 21.12.2026 [P]). It hallucinates less than
+  Opus 5.5 on AA-Omniscience (31% against 50% [P]).
+- The scores are at the highest effort of each model; the panel runs lower ones (the config defaults), so they rank the
+  models, not the panel.
 - Score gaps of a few points are inside the noise; the table is a default, not a rule.
 
 Review this table when a provider releases a new model; the model ids in the config defaults (`amigos_config.py`) and in the effective config change with it.

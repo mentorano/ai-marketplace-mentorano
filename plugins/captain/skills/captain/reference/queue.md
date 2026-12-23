@@ -91,8 +91,8 @@ A new area: pick two letters from the area's name; record them in `run.md` under
 # captain run <YYYYMMDD-HHMMSS>
 - Repo: <abs path>   Start branch: <branch>   Default branch: <name>
 - Feature branch: captain/<YYYYMMDD>-<slug>, based on <origin/<default> | <owner's branch>, chosen OP2 | fallback: the start branch's HEAD <branch | sha> (KB9)> | none: auto base (R2)
-- Mode: present | away | cowboy, tests: merge | night   Box: <N> min (given) | none   time: normal | strict — <reason> (a box only)
-  (`cowboy` is present mode, R22: exactly `Mode: cowboy, tests: merge` or `Mode: cowboy, tests: night`; `reference/cowboy.md`)
+- Mode: present | away | [away, ]cowboy, tests: <merge | night>   Box: <N> min (given) | none   time: normal | strict — <reason> (a box only)
+  (cowboy, R22: exactly `Mode: cowboy, tests: merge` or `Mode: cowboy, tests: night`; with away `Mode: away, cowboy, tests: merge` or `Mode: away, cowboy, tests: night`; `reference/cowboy.md`)
 - Start: <HH:MM>   Box end: <HH:MM>   Hard end: <HH:MM> (extensions <k>/3, outages +<N> min)   Park: <HH:MM>   Deadline: <HH:MM>
   (no box: `- Start: <HH:MM>   outages +<N> min` only)
 - Last check: <HH:MM>
@@ -606,8 +606,8 @@ on me?"). 09–11.11.2026: decided owner decisions (RSH3, RSH6) were in no task,
 morning report was silent about them.
 
 **Notify (R12).** `~/.claude/captain/notify.sh "<message>"`: present mode for a waiting
-question and the end report; away mode for the end report only. If it fails, the message stays
-in the chat.
+question and the end report; away mode for the end report, and with cowboy for each finished
+change (KB10). If it fails, the message stays in the chat.
 
 ## End-of-run sweep (R17)
 

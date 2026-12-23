@@ -6,6 +6,11 @@ file keeps the history.
 
 ## 3amigos
 
+### 0.11.1
+
+The table "Choosing the panel" is checked again after Claude Opus 5.6: the two technical rows and a note on where Opus
+is not first. The panels themselves do not change.
+
 ### 0.10.0
 
 The Gemini fallback through Vertex AI sends cost labels with every request, so Cloud Billing can split the
@@ -103,6 +108,13 @@ sentence equals its field, inference is marked as inference, and every `TODO:`
 is answered or left on purpose.
 
 ## captain
+
+### 0.40.0
+
+`/captain cowboy away` is valid: cowboy means fast, not that the owner is at the computer, so main no longer asks
+which word to drop. Each finished change is shown as a link or a file, with a notification, and nothing waits for a
+reaction; product questions go to a 3amigos panel; with the policy `merge` the test pass starts when every task is
+done. The merge gate is unchanged. Details: `reference/cowboy.md` (KB10).
 
 ### 0.39.1
 
@@ -331,6 +343,13 @@ type `/clear`, then `/captain resume` (R21, `reference/handoff.md`).
 
 ## clean-code
 
+### 0.12.0
+
+`clean-code` and the four language skills run last: when the use cases of the task are done, their tests pass and the
+review is through. Before, their descriptions loaded them at the first edit of any source file, against the repository
+rule "clean code last". The process measures the finished change against the merge-base, cleans without changing
+behaviour, and measures again; a refactor, a review and an audit start as before.
+
 ### 0.11.1
 
 The plugin's own description is the same as the marketplace's; nothing else changed.
@@ -436,6 +455,18 @@ The defragmenter self-reviews before its report: every rule a removed line carri
 file that stays or is named under **Removed**.
 
 ## utils
+
+### 0.15.1
+
+`writing-skills` names what its testing reference holds now.
+
+### 0.15.0
+
+`test-driven-development`, `systematic-debugging` and `writing-skills` say their rules once, at normal volume, with the
+reason. Current models over-apply capitals and "no exceptions". The old text told them to delete working code that came
+before its test; now the code stays, and the test is proved by taking the change out and putting it back. The order of
+work, the four debugging phases and the checks stay. `writing-skills` starts with a plain rule and adds a counter only
+for a failure a scenario showed.
 
 ### 0.14.0
 

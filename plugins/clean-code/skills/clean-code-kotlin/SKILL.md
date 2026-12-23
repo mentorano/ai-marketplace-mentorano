@@ -1,12 +1,12 @@
 ---
 name: clean-code-kotlin
-description: Use when editing .kt or .kts files or when Kotlin, Android, Jetpack Compose, coroutines, Flow, Room, a Gradle Kotlin build script, Kotest or JUnit are part of the task. The Kotlin shape of the clean-code rules, with the layer defaults for an Android app and the per-layer smells that no linter catches.
+description: Use when .kt or .kts files are cleaned with the clean-code skill as the last step of a task (its use cases are done, its tests pass and its review is through), or for their refactor, code review or audit; covers Kotlin, Android, Jetpack Compose, coroutines, Flow, Room, a Gradle Kotlin build script, Kotest or JUnit. Not at the start of a feature or a fix. The Kotlin shape of the clean-code rules, with the layer defaults for an Android app and the per-layer smells that no linter catches.
 ---
 
 # Clean Code — Kotlin and Android
 
-Companion to the `clean-code` skill. That skill owns the process (measure
-before, write, measure after, verify, three review passes, report) and
+Companion to the `clean-code` skill. That skill owns the process (it runs last,
+on working code: measure, clean, measure again, verify, three review passes, report) and
 `architecture.md` with the four architecture phases. This one says what the
 rules look like in Kotlin and which smell lives in which layer of an
 Android app. Rules that the compiler, ktlint, detekt's default rule set or

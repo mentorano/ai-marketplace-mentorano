@@ -1,4 +1,4 @@
-# Merged branches and worktrees are cleaned up on time (2026-12-05)
+# Merged branches and worktrees are cleaned up on time (2026-12-23)
 
 This holds for everyone who works here with Claude Code, also without the owner's personal settings. Agent worktrees
 fill the disk.
@@ -33,7 +33,8 @@ fill the disk.
   session's index alone) and list the rest for the owner.
 - A worktree a process works in (`command lsof -d cwd`).
 - **Clean and merged is not unused:** a fresh writer worktree sits on the tip of the base and looks merged, so other
-  sessions' items changed in the last 24 hours are only listed.
+  sessions' items changed in the last 5 days are only listed. Older ones that are merged and clean are removed
+  without asking.
 - Locked worktrees (Supacode locks its own) and worktrees outside `.claude/worktrees` are only listed, with their
   size.
 - In a captain run its R10 holds: other sessions' leftovers go to `queue.md`.

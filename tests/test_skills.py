@@ -6,8 +6,11 @@ Run:  python3 tests/test_skills.py
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -76,6 +79,88 @@ class SkillFrontmatterTest(unittest.TestCase):
         for companion in ("measure.py", "boundaries.py", "architecture.md", "rationalizations.md"):
             self.assertIn(companion, text)
         self.assertIn("CLAUDE_PLUGIN_ROOT", text)
+
+
+class CleanCodeRunsLastTest(unittest.TestCase):
+    """clean-code 0.12.0: the skills clean code that works; they never start a feature or a fix."""
+
+    DIR = ROOT / "plugins" / "clean-code" / "skills"
+    LANGUAGES = ("python", "typescript", "kotlin", "swift")
+
+    def flat(self, name: str) -> str:
+        return " ".join((self.DIR / name / "SKILL.md").read_text(encoding="utf-8").split())
+
+    def description(self, name: str) -> str:
+        return self.flat(name).split("---")[1].split("description:")[1]
+
+    def test_the_descriptions_trigger_after_the_code_works(self):
+        for name in ("clean-code", *(f"clean-code-{language}" for language in self.LANGUAGES)):
+            with self.subTest(skill=name):
+                self.assertIn("Not at the start of a feature or a fix", self.description(name))
+                self.assertIn("its tests pass and its review is through", self.description(name))
+                self.assertIn("audit", self.description(name))
+                self.assertNotRegex(self.description(name), r"Use when (writing|editing)")
+
+    def test_the_process_starts_from_working_tested_code(self):
+        text = self.flat("clean-code")
+        self.assertNotIn("before the first edit.", text.split("## Process")[0])
+        for needle in ("the use cases of the task are done, their tests pass and the review of the code is through",
+                       "The cleanup changes no behaviour"):
+            self.assertIn(needle, text)
+
+
+class CleanCodeStepOneTest(unittest.TestCase):
+    """The commands of step 1 run as written, on a change that edits one file and adds another."""
+
+    def test_every_command_uses_the_same_base(self):
+        text = (CleanCodeRunsLastTest.DIR / "clean-code" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertNotIn("--base main", text)
+
+    def test_the_step_one_commands_measure_the_change_and_the_full_before(self):
+        self.check_step_one("topic", base=None)
+
+    def test_work_committed_on_the_trunk_takes_the_commit_before_it(self):
+        self.check_step_one("main", base='BASE="$(git rev-parse HEAD~1)"')
+
+    def check_step_one(self, branch: str, base: str | None) -> None:
+        text = (CleanCodeRunsLastTest.DIR / "clean-code" / "SKILL.md").read_text(encoding="utf-8")
+        script = text.split("**1. Measure.**")[1].split("```bash\n")[1].split("```")[0]
+        if base:
+            script = "\n".join([base, *script.splitlines()[1:]])
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            for command in ("git init -q -b main", "git config user.email t@example.com", "git config user.name t"):
+                subprocess.run(command.split(), cwd=repo, check=True)
+            (repo / "old name.py").write_text("def kept(a):\n    return a\n", encoding="utf-8")
+            self.commit(repo, "base")
+            if branch != "main":
+                subprocess.run(["git", "switch", "-q", "-c", branch], cwd=repo, check=True)
+            (repo / "old name.py").write_text("def kept(a):\n    b = a\n    return b\n", encoding="utf-8")
+            (repo / "new.py").write_text("def added(a, b, c, d):\n    return a\n", encoding="utf-8")
+            self.commit(repo, "task")
+            run = subprocess.run(["bash", "-ec", script.replace("<paths>", "'old name.py' new.py")], cwd=repo, text=True,
+                                 capture_output=True, env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(ROOT / "plugins" / "clean-code")})
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertIn("VERDICT new_over=1", run.stdout)
+        before = run.stdout.split("VERDICT")[1]
+        self.assertIn("old name.py:1 kept", before)
+        self.assertNotIn("added", before)
+
+    @staticmethod
+    def commit(repo: Path, message: str) -> None:
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", message], cwd=repo, check=True)
+
+
+class RepoRuleTemplateTest(unittest.TestCase):
+    """The TODO rule loads only when a TODO or its archive is touched."""
+
+    def test_the_todo_rule_is_scoped_by_paths(self):
+        path = ROOT / "docs" / "repo-rules" / "todo-only-open.md"
+        front = path.read_text(encoding="utf-8").split("---")[1]
+        self.assertRegex(front, r"(?m)^paths:$")
+        self.assertIn('"docs/plans/TODO*.md"', front)
+        self.assertIn('"docs/plans/done/*todo-archive*.md"', front)
 
 
 class MarketplaceManifestTest(unittest.TestCase):

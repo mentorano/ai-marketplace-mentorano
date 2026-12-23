@@ -3,6 +3,7 @@
 ## Contents
 
 - [Turning it on (KB1)](#turning-it-on-kb1)
+- [Cowboy with away (KB10)](#cowboy-with-away-kb10)
 - [The test policy (KB5)](#the-test-policy-kb5)
 - [The loop (KB2)](#the-loop-kb2)
 - [One review round (KB3)](#one-review-round-kb3)
@@ -21,10 +22,9 @@ next one"); every change paid up to 3 re-reviews, a green `Group` run and the fu
 - The argument word `cowboy`, also in the kickoff, order-free like
   `away` and `strict`. A kickoff `tests=merge` or `tests=night` overrides the policy for this
   run only; the override is not written to the config.
-- `run.md`: `- Mode: cowboy, tests: merge | night` (`reference/queue.md`, run.md). Cowboy mode
-  is present mode: the loop needs the owner's eyes.
-- `cowboy` with `away`: main asks once at kickoff which word to drop (recommendation: drop
-  `away`).
+- `run.md`: `- Mode: cowboy, tests: merge | night` (`reference/queue.md`, run.md).
+- `cowboy` with `away` is valid: main keeps both words and asks nothing. `run.md`:
+  `- Mode: away, cowboy, tests: merge | night`; the differences: KB10 below.
 - A cowboy run always works on its own new `captain/*` feature branch, never on an auto base
   (R2): agent branches must not land untested on the base branch. The gate below covers every
   merge of that branch into any branch but itself and its own agent branches: the base branch,
@@ -36,17 +36,40 @@ next one"); every change paid up to 3 re-reviews, a green `Group` run and the fu
   it ends cowboy mode for the session and never removes or closes the branch's record (only a
   green record does).
 
+## Cowboy with away (KB10)
+
+Cowboy says how fast a change goes through (one review, tests once before the merge); `away`
+says that nobody answers. Together the cowboy rules below hold, with these differences:
+
+- Each finished change is shown as a link or a file path (a dev server URL, a screenshot, a branch), in
+  the chat and through the configured `notify`, one line; nothing waits for a reaction. Main
+  goes on with the next task. The links are repeated in the end report; visible work gets one
+  review page for the whole run, built when the loop ends (`reference/review-page.md`). Feedback that the owner
+  does send starts an iteration as usual.
+- Decisions follow the away rules (R9, `reference/consensus.md`): product and scope questions,
+  the product choice of a merge conflict, and a data-loss fix that failed its re-review, go to a
+  3amigos panel and to `decisions.md`.
+- The loop ends when every task of the run is done, because nobody is there to say they are
+  satisfied: `merge` → the test pass; `night` → the TODO entry (KB6) and the end report (R17).
+- No `cowboy.tests` in the config: use `merge`, log it in `decisions.md`, do not write the config.
+- What `away` never allows stays so: R10 (a merge with no grant goes to `queue.md`), the push
+  gate (R5) and the guard gate (KB8).
+
+**Why:** the owner, 2026-11-03: "cowboy is not made for sitting at the computer, it is made so
+that things get done faster … that does not mean I have to be at the laptop".
+
 ## The test policy (KB5)
 
 `~/.claude/captain/config.json` key `"cowboy":{"tests":"merge"}`, values `merge` or `night`.
-Missing → main asks once (recommendation: `merge`) and writes the answer to the config;
+Missing → main asks once (recommendation: `merge`; away: KB10) and writes the answer to the config;
 `captain-setup` asks the same question.
 
 At kickoff main says the active policy in one line, explicitly:
 `Cowboy mode: 1 review, the tests do not run; tests: at the merge.` (or `tests: night
 shift.` for `night`).
 
-- `merge`: the test pass runs once, in this run, when the owner says they are satisfied.
+- `merge`: the test pass runs once, in this run, when the owner says they are satisfied
+  (away: when every task is done, KB10).
 - `night`: no test pass in this session. The TODO entry below; the owner starts a separate
   night-shift session by hand, a normal captain run (not a cowboy one), with the TODO IDs. No
   scheduler, cron or routine.
@@ -64,7 +87,7 @@ shift.` for `night`).
 - The owner's look replaces the automated UI check during the loop; the UI check runs in the
   test pass or the night session.
 - The owner's next feedback starts the next iteration. The loop ends when the owner says they
-  are satisfied (→ the test pass, `merge`; the TODO entry, `night`) or at `/captain off`.
+  are satisfied (→ the test pass, `merge`; the TODO entry, `night`; away: KB10) or at `/captain off`.
 - Status lines stay R12-style; no extra reports between iterations.
 
 ## One review round (KB3)
@@ -86,7 +109,7 @@ pass is green.
 
 ## The test pass (KB5)
 
-Policy `merge`, when the owner is satisfied, before R17 and before any merge into the base
+Policy `merge`, when the owner is satisfied (away: every task is done), before R17 and before any merge into the base
 branch:
 
 1. A `captain:runner` runs every skipped `Group` test run and the full build (TS1,

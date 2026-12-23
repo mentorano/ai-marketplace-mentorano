@@ -13,7 +13,7 @@
       "name": "3amigos",
       "source": "./plugins/3amigos",
       "description": "A one-round panel of three independent experts from a pool of four (Codex, Gemini, a Claude Opus agent and a Claude Fable agent; the default panel is Codex, Gemini and Fable) that answer the same brainstorm or triage task as JSON, merged by one non-voting Opus synthesizer by majority and agreement. A voter that fails or misses its deadline is replaced by a Fable stand-in with its own framing. 3amigos-setup chooses the panel, the Gemini fallback, the Codex and Gemini models and the effort of each voter, per user and per project, and tests the choice.",
-      "version": "0.10.0",
+      "version": "0.11.1",
       "license": "MIT",
       "author": {
         "name": "Joanna Seymenarova",
@@ -70,7 +70,7 @@
       "name": "captain",
       "source": "./plugins/captain",
       "description": "A coordinator for coding runs, with a time box only when the owner names one, shared as a team plugin — one main session that coordinates background subagents in git worktrees and does the light work (reads, git inspection, notes) itself, with Codex reviews first (Opus when Codex is not installed), a 15-minute health check, and destructive or outward actions queued for the user at the end of the run. Run /captain:captain-setup once first to choose notifications and quiet hours. Code and functionality only; not for production, devops or external writes beyond listed dev targets and the merge and deploys the owner's kickoff asks for.",
-      "version": "0.39.1",
+      "version": "0.40.0",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",
@@ -111,7 +111,7 @@
       "name": "clean-code",
       "source": "./plugins/clean-code",
       "description": "Clean Code and Clean Architecture rules, source measurement, and logging for Python and TypeScript; the measurement also covers JavaScript, inline HTML scripts, Kotlin, Swift, Java and bash. Language skills for Python, TypeScript, Kotlin and Swift. Includes architecture-fundamentals for system decisions and reviews: business drivers, data ownership, runtime coupling, contextual style trade-offs, risks, ADRs and fitness functions, test-optimize for faster, leaner test suites with proof that no check is lost, and e2e-use-cases for use cases in docs/testing with e2e on the test environment and on production, cleaned up after.",
-      "version": "0.11.1",
+      "version": "0.12.0",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",
@@ -180,7 +180,7 @@
       "name": "utils",
       "source": "./plugins/utils",
       "description": "Small helpers for working with Claude Code — start a new background Claude Code session with Remote Control in the same repository and get its link, to continue from a phone or the web. Also a handover prompt, self-reviewed, that starts a new session in a new Supacode or cmux tab. Also a one-by-one pass over review findings that closes every decision before the final report. Also shares a claude.ai artifact with named people through the user's own Chrome, private, at Commenter by default. Also a self-review of an output just written (code, spec, plan, handoff), in the same context, before anyone acts on it. Also a local review page where the owner comments on two or more visible items section by section, also from a phone, and the comments come back as next steps. Also the spec-first workflow skills adapted from superpowers (MIT): brainstorming a design spec that goes straight to the implementation, systematic debugging, test-driven development and writing skills.",
-      "version": "0.14.0",
+      "version": "0.15.1",
       "license": "MIT",
       "author": {
         "name": "Ivan Dachev",

@@ -1,49 +1,35 @@
-# Bulletproofing Skills Against Rationalization
+# When a Rule Is Skipped Under Pressure
 
 Part of utils:writing-skills. Use it when the baseline failure is a
-discipline failure: the agent knows the rule and skips it under pressure.
+discipline failure (the agent knows the rule and skips it under pressure) and
+the plain rule with its reason still fails the pressure scenario.
 
-Skills that enforce discipline (like TDD) need to resist rationalization. Agents are smart and will find loopholes when under pressure.
+Use only the piece that answers a failure you saw. Current models over-apply
+stacked emphasis, so a skill that carries every tool below is worse than a
+plain one. The examples show the forms; they are not text to copy.
 
 **Scope:** this toolkit is for discipline failures — an agent that knows the rule and skips it under pressure. For wrong-shaped output or omitted elements, prohibition-based bulletproofing backfires; use the forms in Match the Form to the Failure instead.
 
-**Psychology note:** Understanding WHY persuasion techniques work helps you apply them systematically. See persuasion-principles.md in this directory for research foundation (Cialdini, 2021; Meincke et al., 2025) on authority, commitment, scarcity, social proof, and unity principles.
+### Name the Case the Agent Met
 
-### Close Every Loophole Explicitly
-
-Don't just state the rule - forbid specific workarounds:
+Say what to do in it, instead of repeating the rule louder:
 
 <Bad>
 ```markdown
-Write code before test? Delete it.
+NEVER skip the failing test. No exceptions!
 ```
 </Bad>
 
 <Good>
 ```markdown
-Write code before test? Delete it. Start over.
-
-**No exceptions:**
-- Don't keep it as "reference"
-- Don't "adapt" it while writing tests
-- Don't look at it
-- Delete means delete
+When the code came before its test, take the change out, watch the test fail,
+and put the change back. A test that passed at once has not proved anything.
 ```
 </Good>
 
-### Address "Spirit vs Letter" Arguments
+### Answer the Excuses You Heard
 
-Add foundational principle early:
-
-```markdown
-**Violating the letter of the rules is violating the spirit of the rules.**
-```
-
-This cuts off entire class of "I'm following the spirit" rationalizations.
-
-### Build Rationalization Table
-
-Capture rationalizations from baseline testing (see `testing-skills-with-subagents.md`). Every excuse agents make goes in the table:
+Capture rationalizations from baseline testing (see `testing-skills-with-subagents.md`). An excuse the agents really made goes in the table, never an imagined one:
 
 ```markdown
 | Excuse | Reality |
@@ -53,20 +39,18 @@ Capture rationalizations from baseline testing (see `testing-skills-with-subagen
 | "Tests after achieve same goals" | Tests-after = "what does this do?" Tests-first = "what should this do?" |
 ```
 
-### Create Red Flags List
+### List the Signs
 
-Make it easy for agents to self-check when rationalizing:
+Make it easy for an agent to notice that it is skipping the rule:
 
 ```markdown
-## Red Flags - STOP and Start Over
+## Signs you are skipping the test
 
 - Code before test
 - "I already manually tested it"
 - "Tests after achieve the same purpose"
-- "It's about spirit not ritual"
-- "This is different because..."
 
-**All of these mean: Delete code. Start over with TDD.**
+Each of these means: go back and watch the test fail.
 ```
 
 ### Update SDO for Violation Symptoms

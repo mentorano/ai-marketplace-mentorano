@@ -1,4 +1,11 @@
-# The TODO file holds only the open items (2026-12-08)
+---
+paths:
+  # The TODO file of the repository, its parts and its archives.
+  - "docs/plans/TODO*.md"
+  - "docs/plans/done/*todo-archive*.md"
+---
+
+# The TODO file holds only the open items (2026-12-23)
 
 <!-- Fill in the path of the repository's TODO file if it is not docs/plans/TODO.md. -->
 This holds for the repository's TODO file (`docs/plans/TODO.md`), for everyone who writes it with Claude Code, also

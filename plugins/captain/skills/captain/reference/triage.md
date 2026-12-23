@@ -102,8 +102,8 @@ review-bound panel. The fix commit counts as reviewed for the push to the featur
 (R5), never for the merge into the base branch: that waits for the test pass.
 - **Data loss** in normal use stays FIX NOW, and its fix gets one re-review: the only
   exception. That re-review is the change's last: what it finds is fixed without another
-  review; data loss found again stops the change: one owner question, and the change is not
-  shown until the owner answers.
+  review; data loss found again stops the change: one owner question (away: a 3amigos panel),
+  and the change is not shown until it is answered.
 - Findings not fixed go to the register (`decisions.md`) or TODO, as in a normal run.
 - The test pass (`merge`) and the night session use the normal loop above for their failures.
 **Why:** the owner, 2026-10-30: in the visual loop every change paid up to 3 re-reviews;

@@ -62,11 +62,11 @@ when you name it.
 | `branch-board:branch-board` | A status page of a repository's recent branches | "what branches are in flight", "who is on what" |
 | `captain:captain` | A coding run where this session coordinates background agents | `/captain:captain [<timebox>] [away]` |
 | `captain:captain-setup` | Notifications, tools and dev targets for the captain, once before the first run | `/captain:captain-setup` |
-| `clean-code:clean-code` | Rules and measurements for any code change, review or audit | loads by itself on code work; "is this clean", "audit this module" |
-| `clean-code:clean-code-python` | The Python / FastAPI shape of the rules | loads by itself on `.py` work |
-| `clean-code:clean-code-typescript` | The TypeScript / React shape of the rules | loads by itself on `.ts` / `.tsx` work |
-| `clean-code:clean-code-kotlin` | The Kotlin / Android shape of the rules | loads by itself on `.kt` / `.kts` work |
-| `clean-code:clean-code-swift` | The Swift / SwiftUI shape of the rules | loads by itself on `.swift` work |
+| `clean-code:clean-code` | Rules and measurements for the cleanup of working code, a review or an audit | loads by itself after the code works, its tests pass and its review is through; "is this clean", "audit this module" |
+| `clean-code:clean-code-python` | The Python / FastAPI shape of the rules | loads with `clean-code` on `.py` files |
+| `clean-code:clean-code-typescript` | The TypeScript / React shape of the rules | loads with `clean-code` on `.ts` / `.tsx` files |
+| `clean-code:clean-code-kotlin` | The Kotlin / Android shape of the rules | loads with `clean-code` on `.kt` / `.kts` files |
+| `clean-code:clean-code-swift` | The Swift / SwiftUI shape of the rules | loads with `clean-code` on `.swift` files |
 | `clean-code:clean-code-logging` | Fix or audit logs: Python JSON for GCP, TypeScript browser console | `/clean-code:clean-code-logging [audit]` |
 | `clean-code:architecture-fundamentals` | System architecture decisions and reviews, ADRs, fitness functions | `/clean-code:architecture-fundamentals <system or decision>` |
 | `clean-code:test-optimize` | Faster, leaner tests with proof that no use case or check is lost | `/clean-code:test-optimize`, "optimize the tests" |
@@ -214,8 +214,9 @@ upstream release, merge it into the fork's `main` with a merge commit, run
 ### clean-code
 
 Clean Code and Clean Architecture rules plus two scripts, so a verdict comes
-from a command, not from taste. The agent runs them before and after every
-change.
+from a command, not from taste. The skill runs last: the use cases are done, the
+tests pass, the review is through. The agent then measures against the
+merge-base, cleans, and measures again.
 
 - `measure.py` measures function length, complexity, parameters, nesting and
   file size for Python, TypeScript, JavaScript (also inline HTML scripts),
@@ -226,7 +227,7 @@ change.
   verdict per function, file and boundary rule. An audit mode runs both over a
   whole tree.
 
-The language skills load by themselves for their files. `clean-code-logging`,
+The language skills load with `clean-code`, for their files. `clean-code-logging`,
 `architecture-fundamentals`, `test-optimize` and `e2e-use-cases` start by their slash commands. See
 [`plugins/clean-code/README.md`](plugins/clean-code/README.md) for the
 thresholds, the rules and a sample run.

@@ -9,7 +9,7 @@ Adapted from the superpowers plugin (MIT), see [`../THIRD-PARTY-NOTICES.md`](../
 
 ## Overview
 
-**Writing skills IS Test-Driven Development applied to process documentation.**
+Writing a skill is test-driven development applied to process documentation.
 
 **Where skills live:** a skill of a plugin lives in `plugins/<plugin>/skills/<name>/SKILL.md` of its marketplace repository, next to the tests that pin it. A personal skill outside any plugin lives in `~/.claude/skills/<name>/SKILL.md`.
 
@@ -17,7 +17,7 @@ You write test cases (a test of the skill's required content, and pressure scena
 
 **Core principle:** If you didn't watch a test fail without the skill (the content test, and for wording that must change behavior an agent under pressure), you don't know if the skill teaches the right thing.
 
-**REQUIRED BACKGROUND:** You MUST understand utils:test-driven-development before using this skill. That skill defines the fundamental RED-GREEN-REFACTOR cycle. This skill adapts TDD to documentation.
+**Background:** read `utils:test-driven-development` first when you do not know it. It defines the RED-GREEN-REFACTOR cycle that this skill adapts to documentation.
 
 **Official guidance:** For Anthropic's official skill authoring best practices, see https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices. This document provides additional patterns and guidelines that complement the TDD-focused approach in this skill.
 
@@ -27,7 +27,7 @@ A **skill** is a reference guide for proven techniques, patterns, or tools. Skil
 
 **Skills are:** Reusable techniques, patterns, tools, reference guides
 
-**Skills are NOT:** Narratives about how you solved a problem once
+**Skills are not:** Narratives about how you solved a problem once
 
 ## TDD Mapping for Skills
 
@@ -38,7 +38,7 @@ A **skill** is a reference guide for proven techniques, patterns, or tools. Skil
 | **Test fails (RED)** | Agent violates rule without skill (baseline) |
 | **Test passes (GREEN)** | Agent complies with skill present |
 | **Refactor** | Close loopholes while maintaining compliance |
-| **Write test first** | Write the content test (and run the baseline scenario) BEFORE writing skill |
+| **Write test first** | Write the content test (and run the baseline scenario) before writing the skill |
 | **Watch it fail** | Document exact rationalizations agent uses |
 | **Minimal code** | Write skill addressing those specific violations |
 | **Watch it pass** | Verify agent now complies |
@@ -162,34 +162,20 @@ When: Reference material too large for inline
 
 Invoke bundled scripts through their interpreter in the prose (`bash scripts/tool.sh`, `node scripts/tool.js`), never by bare path: some harness plugin packagers strip executable bits, and a bare `scripts/tool.sh` fails there with `Permission denied`.
 
-## The Iron Law (Same as TDD)
+## A Failing Test First
 
-```
-NO SKILL WITHOUT A FAILING TEST FIRST
-```
-
-This applies to NEW skills AND EDITS to existing skills.
+This holds for a new skill and for an edit that changes what an agent must do.
 
 The failing test has one of two forms:
-- **Always:** a test of its required content (a step, a path, a name, a
-  limit the agent must find), run by the repository's test suite. Write
-  it first and watch it fail.
-- **Also, for wording that must change how an agent behaves under
-  pressure** (discipline skills): a pressure scenario with subagents, as
-  below.
+- **For every such change:** a test of its required content (a step, a path, a
+  name, a limit the agent must find), run by the repository's test suite.
+  Write it first and watch it fail.
+- **Also, for wording that must change how an agent behaves under pressure**
+  (discipline skills): a pressure scenario with subagents, as below.
 
-Write skill before testing? Delete it. Start over.
-Edit skill without testing? Same violation.
-
-**No exceptions:**
-- Not for "simple additions"
-- Not for "just adding a section"
-- Not for "documentation updates"
-- Don't keep untested changes as "reference"
-- Don't "adapt" while running tests
-- Delete means delete
-
-**REQUIRED BACKGROUND:** The utils:test-driven-development skill explains why this matters. Same principles apply to documentation.
+An edit that changes no rule (a typo, a link, a clearer sentence) needs no new
+test; run the existing ones. When the text is already written, keep it and
+prove the test: take the change out, watch the test fail, put it back.
 
 ## Testing All Skill Types
 
@@ -240,20 +226,8 @@ Different skill types need different test approaches:
 
 **Success criteria:** Agent finds and correctly applies reference information
 
-## Common Rationalizations for Skipping Testing
-
-| Excuse | Reality |
-|--------|---------|
-| "Skill is obviously clear" | Clear to you ≠ clear to other agents. Test it. |
-| "It's just a reference" | References can have gaps, unclear sections. Test retrieval. |
-| "Testing is overkill" | Untested skills have issues. Always. 15 min testing saves hours. |
-| "I'll test if problems emerge" | Problems = agents can't use skill. Test BEFORE deploying. |
-| "Too tedious to test" | Testing is less tedious than debugging bad skill in production. |
-| "I'm confident it's good" | Overconfidence guarantees issues. Test anyway. |
-| "Academic review is enough" | Reading ≠ using. Test application scenarios. |
-| "No time to test" | Deploying untested skill wastes more time fixing it later. |
-
-**All of these mean: Test before deploying. No exceptions.**
+**Why test at all:** text that is clear to its author can still leave another
+agent without the path or the limit it needs, and the gap shows only in use.
 
 ## Match the Form to the Failure
 
@@ -261,23 +235,24 @@ Before writing guidance, classify the baseline failure. The form that bulletproo
 
 | Baseline failure | Right form | Wrong form |
 |---|---|---|
-| Skips/violates a rule under pressure (knows better, does it anyway) | Prohibition + rationalization table + red flags (see references/bulletproofing.md) | Soft guidance ("prefer...", "consider...") |
+| Skips/violates a rule under pressure (knows better, does it anyway) | Start with the plain rule and its reason, once, at normal volume. Only when the pressure scenario still fails: a specific prohibition for the failure you saw (see references/bulletproofing.md) | Capitals, repetition, a table of excuses nobody made; also soft guidance ("prefer...", "consider...") |
 | Complies, but output has the wrong shape (bloated prompt, buried verdict, restated spec) | Positive recipe or contract: state what the output IS — its parts, in order | Prohibition list ("don't restate", "never narrate") |
 | Omits a required element from something they already produce | Structural: REQUIRED field or slot in the template they fill in | Prose reminders near the template |
 | Behavior should depend on a condition | Conditional keyed to an observable predicate ("if the brief exists, reference it") | Unconditional rule + exemption clauses |
 
 **Why prohibitions backfire on shaping problems:** under a competing incentive ("make the prompt self-contained"), agents negotiate with "don't X". In head-to-head wording tests on dispatch-prompt guidance, the prohibition arm produced clearly more of the unwanted content than the recipe arm (fully separated distributions), and trended worse than even the no-guidance control — micro-test your own case rather than assuming, but never reach for the prohibition by default. A recipe leaves nothing to negotiate: the output matches the stated shape or it doesn't.
 
+**Why volume backfires:** current models follow a plainly worded rule. Capitals and absolute wording make them apply it where it does not fit: they delete working code for the order of work, or stop on routine steps. When a rule cannot bend at all, enforce it with a hook or a permission rule instead of louder words.
+
 **Rules for whichever form you pick:**
 - **No nuance clauses.** "Don't X unless it matters" reopens the negotiation — appending a single nuance clause to a winning recipe degraded it from consistent to noisy in the same wording tests. Express a real exception as its own conditional on an observable predicate.
 - **Exemption clauses don't scope.** "This limit doesn't apply to code blocks" still suppresses code blocks. If part of the output must be exempt, restructure so the rule can't reach it.
 
-## Bulletproofing Against Rationalization
+## When a Plain Rule Is Not Enough
 
-When the baseline failure is a discipline failure, read
-[references/bulletproofing.md](references/bulletproofing.md) before you write
-the guidance: closing loopholes, the spirit-vs-letter line, the
-rationalization table, and the red-flags list.
+When the pressure scenario fails with the plain rule and its reason, read
+[references/bulletproofing.md](references/bulletproofing.md): how to close
+the one loophole you saw.
 
 ## RED-GREEN-REFACTOR for Skills
 
@@ -285,14 +260,14 @@ Follow the TDD cycle:
 
 ### RED: Write Failing Test (Baseline)
 
-First the test of the skill's required content (see The Iron Law); watch
+First the test of the skill's required content (see A Failing Test First); watch
 it fail. For wording that must change how an agent behaves, also run a
-pressure scenario with a subagent WITHOUT the skill. Document exact behavior:
+pressure scenario with a subagent without the skill. Document exact behavior:
 - What choices did they make?
 - What rationalizations did they use (verbatim)?
 - Which pressures triggered violations?
 
-This is "watch the test fail" - you must see what agents naturally do before writing the skill.
+This is "watch the test fail": see what agents do on their own before you write the skill. When they already do the right thing, there is nothing to write.
 
 ### GREEN: Write Minimal Skill
 
@@ -302,7 +277,7 @@ Run the content test, and the same scenarios WITH skill when RED ran them. Agent
 
 ### REFACTOR: Close Loopholes
 
-Agent found new rationalization? Add explicit counter. Re-test until bulletproof.
+The agent found a way around the rule: say the reason better first, then add a counter for that one case, and test again.
 
 ### Micro-Test Wording Before Full Scenarios
 
@@ -318,9 +293,9 @@ Micro-tests verify wording; they do not replace pressure scenarios for disciplin
 
 **Testing methodology:** See [references/testing-skills-with-subagents.md](references/testing-skills-with-subagents.md) for the complete testing methodology:
 - How to write pressure scenarios
-- Pressure types (time, sunk cost, authority, exhaustion)
-- Plugging holes systematically
-- Meta-testing techniques
+- Pressure types (time, sunk cost, authority, end of day, size)
+- What to change when the agent still does the wrong thing
+- How to check that the rule is not applied too widely
 
 ## Anti-Patterns
 
@@ -343,27 +318,19 @@ step2 [label="read file"];
 helper1, helper2, step3, pattern4
 **Why bad:** Labels should have semantic meaning
 
-## STOP: Before Moving to Next Skill
+## One Skill at a Time
 
-**After writing ANY skill, you MUST STOP and complete the deployment process.**
-
-**Do NOT:**
-- Create multiple skills in batch without testing each
-- Move to next skill before current one is verified
-- Skip testing because "batching is more efficient"
-
-**The deployment checklist below is MANDATORY for EACH skill.**
-
-Deploying untested skills = deploying untested code. It's a violation of quality standards.
+Finish and test one skill before you start the next. A mistake in the shape of
+the first is otherwise copied into all of them.
 
 ## Skill Creation Checklist (TDD Adapted)
 
-**IMPORTANT: Create a todo for EACH checklist item below.**
+Use the items that fit the change; a small edit does not need all of them.
 
 **RED Phase - Write Failing Test:**
 - [ ] Write the test of the skill's required content and watch it fail
 - [ ] Create pressure scenarios (3+ combined pressures) (discipline skills and wording that must change behavior)
-- [ ] Run scenarios WITHOUT skill - document baseline behavior verbatim (same)
+- [ ] Run scenarios without the skill - document baseline behavior verbatim (same)
 - [ ] Identify patterns in rationalizations/failures (same)
 
 **GREEN Phase - Write Minimal Skill:**
@@ -382,16 +349,13 @@ Deploying untested skills = deploying untested code. It's a violation of quality
 - [ ] Run scenarios WITH skill - verify agents now comply (when RED ran scenarios)
 
 **REFACTOR Phase - Close Loopholes:**
-- [ ] Identify NEW rationalizations from testing
-- [ ] Add explicit counters (if discipline skill)
-- [ ] Build rationalization table from all test iterations
-- [ ] Create red flags list
-- [ ] Re-test until bulletproof
+- [ ] Fix the failures the scenarios showed, the reason first, then a specific counter
+- [ ] Read the whole skill at normal volume: no capitals for emphasis, each rule said once, with its reason
+- [ ] Re-test the scenarios that failed
 
 **Quality Checks:**
 - [ ] Small flowchart only if decision non-obvious
-- [ ] Quick reference table
-- [ ] Common mistakes section
+- [ ] Quick reference table or common mistakes, where they help
 - [ ] No narrative storytelling
 - [ ] Supporting files only for tools or heavy reference
 

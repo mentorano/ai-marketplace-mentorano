@@ -328,7 +328,7 @@ holds the next writer dispatch once at the threshold. Steps, `/captain resume`:
 
 ### R22 — Cowboy mode
 
-A fast visual loop, owner present: each change is shown once its one review is triaged; no
+A fast visual loop, also with `away` (KB10): each change is shown once its one review is triaged; no
 re-review (R6; data loss: one). Tests are written, not run in the loop. Config `cowboy.tests`:
 `merge` → the test pass before any merge out of the cowboy branch; `night`, or `/captain off`
 first → a TODO entry. The guard denies such a merge (base, `main`, any grant; also of a branch

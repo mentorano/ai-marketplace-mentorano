@@ -24,7 +24,8 @@ IDs: `PS` for the steps of this file. Sections on a page keep the IDs of the ite
 - Away mode: the page is built and its link goes into the end report and the notification;
   nothing waits for it unless the repo says the owner must see it first. Its server stays up
   past the end as a `kept: owner` row (PS6); the comments are triaged when the owner is back.
-- Cowboy (R22): one page per visible change set, same loop.
+- Cowboy (R22): one page per visible change set, same loop; with away one page for the
+  whole run, built when the loop ends (KB10), and the away line above holds.
 
 **Why:** the owner, 2026-11-18, after a prototype page with six items: "it is much more
 effective and visual for us to see things this way".

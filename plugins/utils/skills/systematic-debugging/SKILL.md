@@ -9,47 +9,26 @@ Adapted from the superpowers plugin (MIT), see [`../THIRD-PARTY-NOTICES.md`](../
 
 ## Overview
 
-**Core principle:** ALWAYS find root cause before attempting fixes. Symptom fixes are failure.
+Find the root cause before you fix anything. Diagnostic output and a small
+change that tests a hypothesis are part of the search; take them out again. A fix of the symptom hides the
+problem and often makes a new one, and a guess that happens to work teaches
+nothing about the next failure.
 
-**Violating the letter of this process is violating the spirit of debugging.**
+Use it for any technical issue: a failing test, a production bug, unexpected
+behavior, a slow path, a broken build, an integration problem. It helps most
+where guessing is tempting: under time pressure, after a fix that did not
+work, or when you do not fully understand the system yet.
 
-## The Iron Law
-
-```
-NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST
-```
-
-If you haven't completed Phase 1, you cannot propose fixes.
-
-## When to Use
-
-Use for ANY technical issue:
-- Test failures
-- Bugs in production
-- Unexpected behavior
-- Performance problems
-- Build failures
-- Integration issues
-
-**Use this ESPECIALLY when:**
-- Under time pressure (emergencies make guessing tempting)
-- "Just one quick fix" seems obvious
-- You've already tried multiple fixes
-- Previous fix didn't work
-- You don't fully understand the issue
-
-**Don't skip when:**
-- Issue seems simple (simple bugs have root causes too)
-- You're in a hurry (rushing guarantees rework)
-- Manager wants it fixed NOW (systematic is faster than thrashing)
+Scale it to the problem. When the error message names the cause and you can
+confirm it in the code, phases 1 to 3 take a minute. Still confirm it.
 
 ## The Four Phases
 
-You MUST complete each phase before proceeding to the next.
+Each phase feeds the next, so finish one before you start the other.
 
 ### Phase 1: Root Cause Investigation
 
-**BEFORE attempting ANY fix:**
+Before any fix:
 
 1. **Read Error Messages Carefully**
    - Don't skip past errors or warnings
@@ -71,19 +50,18 @@ You MUST complete each phase before proceeding to the next.
 
 4. **Gather Evidence in Multi-Component Systems**
 
-   **WHEN system has multiple components (CI → build → signing, API → service → database):**
-
-   **BEFORE proposing fixes, add diagnostic instrumentation:**
+   When the system has several components (CI → build → signing, API → service → database),
+   add diagnostic output before you propose a fix:
    ```
-   For EACH component boundary:
+   For each component boundary:
      - Log what data enters component
      - Log what data exits component
      - Verify environment/config propagation
      - Check state at each layer
 
-   Run once to gather evidence showing WHERE it breaks
-   THEN analyze evidence to identify failing component
-   THEN investigate that specific component
+   Run once to see where it breaks,
+   find the failing component from that evidence,
+   then investigate that component
    ```
 
    **Example (multi-layer system):**
@@ -111,9 +89,7 @@ You MUST complete each phase before proceeding to the next.
 
 5. **Trace Data Flow**
 
-   **WHEN error is deep in call stack:**
-
-   See `root-cause-tracing.md` in this directory for the complete backward tracing technique.
+   When the error is deep in the call stack, see `root-cause-tracing.md` in this directory for the complete backward tracing technique.
 
    **Quick version:**
    - Where does bad value originate?
@@ -130,8 +106,7 @@ You MUST complete each phase before proceeding to the next.
    - What works that's similar to what's broken?
 
 2. **Compare Against References**
-   - If implementing pattern, read reference implementation COMPLETELY
-   - Don't skim - read every line
+   - If implementing pattern, read reference implementation in full
    - Understand the pattern fully before applying
 
 3. **Identify Differences**
@@ -154,18 +129,16 @@ You MUST complete each phase before proceeding to the next.
    - Be specific, not vague
 
 2. **Test Minimally**
-   - Make the SMALLEST possible change to test hypothesis
+   - Make the smallest possible change to test hypothesis
    - One variable at a time
    - Don't fix multiple things at once
 
 3. **Verify Before Continuing**
    - Did it work? Yes → Phase 4
-   - Didn't work? Form NEW hypothesis
-   - DON'T add more fixes on top
+   - Didn't work? Take the change out and form a new hypothesis
 
 4. **When You Don't Know**
    - Say "I don't understand X"
-   - Don't pretend to know
    - Ask for help
    - Research more
 
@@ -177,12 +150,12 @@ You MUST complete each phase before proceeding to the next.
    - Simplest possible reproduction
    - Automated test if possible
    - One-off test script if no framework
-   - MUST have before fixing
+   - Have it before the fix
    - Use the `utils:test-driven-development` skill for writing proper failing tests
 
 2. **Implement Single Fix**
    - Address the root cause identified
-   - ONE change at a time
+   - One change at a time
    - No "while I'm here" improvements
    - No bundled refactoring
 
@@ -192,91 +165,43 @@ You MUST complete each phase before proceeding to the next.
    - Issue actually resolved?
    - Run the repository's whole test suite and read its output, then `utils:self-review` of the fix, before claiming success
 
-4. **If Fix Doesn't Work**
-   - STOP
-   - Count: How many fixes have you tried?
-   - If < 3: Return to Phase 1, re-analyze with new information
-   - **If ≥ 3: STOP and question the architecture (step 5 below)**
-   - DON'T attempt Fix #4 without architectural discussion
+4. **If the fix does not work**
+   - Take it out, go back to Phase 1 and use what the failure showed.
+   - After three failed fixes, question the architecture before a fourth. Signs: each
+     fix shows new shared state or coupling in another place, needs a large refactoring,
+     or makes a new symptom elsewhere. Ask whether the pattern itself is sound, and
+     discuss it with your human partner. That is no longer a wrong hypothesis but a
+     wrong design.
 
-5. **If 3+ Fixes Failed: Question Architecture**
+## Signs You Are Guessing
 
-   **Pattern indicating architectural problem:**
-   - Each fix reveals new shared state/coupling/problem in different place
-   - Fixes require "massive refactoring" to implement
-   - Each fix creates new symptoms elsewhere
+Go back to Phase 1 when you notice one of these:
 
-   **STOP and question fundamentals:**
-   - Is this pattern fundamentally sound?
-   - Are we "sticking with it through sheer inertia"?
-   - Should we refactor architecture vs. continue fixing symptoms?
-
-   **Discuss with your human partner before attempting more fixes**
-
-   This is NOT a failed hypothesis - this is a wrong architecture.
-
-## Red Flags - STOP and Follow Process
-
-If you catch yourself thinking:
-- "Quick fix for now, investigate later"
-- "Just try changing X and see if it works"
-- "Add multiple changes, run tests"
-- "Skip the test, I'll manually verify"
-- "It's probably X, let me fix that"
-- "I don't fully understand but this might work"
-- "Pattern says X but I'll adapt it differently"
-- "Here are the main problems: [lists fixes without investigation]"
-- Proposing solutions before tracing data flow
-- **"One more fix attempt" (when already tried 2+)**
-- **Each fix reveals new problem in different place**
-
-**ALL of these mean: STOP. Return to Phase 1.**
-
-**If 3+ fixes failed:** Question the architecture (see Phase 4.5)
-
-## your human partner's Signals You're Doing It Wrong
-
-**Watch for these redirections:**
-- "Is that not happening?" - You assumed without verifying
-- "Will it show us...?" - You should have added evidence gathering
-- "Stop guessing" - You're proposing fixes without understanding
-- "Ultra-think this" - Question fundamentals, not just symptoms
-- "We're stuck?" (frustrated) - Your approach isn't working
-
-**When you see these:** STOP. Return to Phase 1.
-
-## Common Rationalizations
-
-| Excuse | Reality |
-|--------|---------|
-| "Issue is simple, don't need process" | Simple issues have root causes too. Process is fast for simple bugs. |
-| "Emergency, no time for process" | Systematic debugging is FASTER than guess-and-check thrashing. |
-| "Just try this first, then investigate" | First fix sets the pattern. Do it right from the start. |
-| "I'll write test after confirming fix works" | Untested fixes don't stick. Test first proves it. |
-| "Multiple fixes at once saves time" | Can't isolate what worked. Causes new bugs. |
-| "Reference too long, I'll adapt the pattern" | Partial understanding guarantees bugs. Read it completely. |
-| "I see the problem, let me fix it" | Seeing symptoms ≠ understanding root cause. |
-| "One more fix attempt" (after 2+ failures) | 3+ failures = architectural problem. Question pattern, don't fix again. |
+- you try a change to see whether it works, or several at once;
+- you list fixes before you traced where the bad value comes from;
+- you skip the failing test and plan to check by hand;
+- you adapt a reference you read only in part;
+- your human partner asks "is that not happening?" or "will it show us…?": you assumed
+  something you did not check.
 
 ## Quick Reference
 
 | Phase | Key Activities | Success Criteria |
 |-------|---------------|------------------|
-| **1. Root Cause** | Read errors, reproduce, check changes, gather evidence | Understand WHAT and WHY |
+| **1. Root Cause** | Read errors, reproduce, check changes, gather evidence | Understand what fails and why |
 | **2. Pattern** | Find working examples, compare | Identify differences |
 | **3. Hypothesis** | Form theory, test minimally | Confirmed or new hypothesis |
 | **4. Implementation** | Create test, fix, verify | Bug resolved, tests pass |
 
-## When Process Reveals "No Root Cause"
+## When There Is No Root Cause in the Code
 
-If systematic investigation reveals issue is truly environmental, timing-dependent, or external:
+If the evidence shows that the issue is environmental, timing-dependent or external:
 
-1. You've completed the process
-2. Document what you investigated
-3. Implement appropriate handling (retry, timeout, error message)
-4. Add monitoring/logging for future investigation (a log line that stays follows `clean-code:clean-code-logging` at the cleanup step)
+1. Document what you investigated
+2. Implement appropriate handling (retry, timeout, error message)
+3. Add monitoring/logging for future investigation (a log line that stays follows `clean-code:clean-code-logging` at the cleanup step)
 
-**But:** 95% of "no root cause" cases are incomplete investigation.
+Check first that the investigation is complete: "no root cause" is more often a layer nobody looked at.
 
 ## Supporting Techniques
 

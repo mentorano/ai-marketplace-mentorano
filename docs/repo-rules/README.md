@@ -8,7 +8,7 @@ that repository and written in the language of its own docs.
 |---|---|---|
 | [clean-code-last.md](clean-code-last.md) | the clean-code skills run after the code works and is reviewed, not before | the `paths` globs of the code directories, the test and build commands |
 | [branch-cleanup.md](branch-cleanup.md) | merged branches and agent worktrees are removed on time, safely | the base branch, the long-lived branches, the rebuildable directories, submodules |
-| [todo-only-open.md](todo-only-open.md) | the TODO file holds only open items; closed ones go to archive files | the path of the TODO file and of its archive directory |
+| [todo-only-open.md](todo-only-open.md) | the TODO file holds only open items; closed ones go to archive files | the `paths` globs, the path of the TODO file and of its archive directory |
 
 ## Why a copy in the repository
 
@@ -17,8 +17,8 @@ not have it, and their agent works by other rules. Claude Code loads every `.md`
 by itself, subdirectories too, so a rule committed there holds for everyone who clones the repository.
 
 - A rule without `paths` frontmatter loads when the session starts.
-- A rule with `paths` (such as `clean-code-last.md`) loads only when the session reads or edits a file that matches
-  one of its globs. A docs-only session does not carry it.
+- A rule with `paths` (such as `clean-code-last.md` and `todo-only-open.md`) loads only when the session reads or edits a file that matches
+  one of its globs. A session that touches none of them does not carry it.
 - Copy the file, do not symlink it. A symlink that points outside the repository is an external import: it does not
   load until each person approves external imports, and a colleague's clone has no marketplace at that path anyway.
 
@@ -75,7 +75,7 @@ by itself, subdirectories too, so a rule committed there holds for everyone who 
      a deploy branch. Add the repository's own rebuildable directories (`.venv`, `build`, `.next` …) to the list
      that a worktree may hold. Say whether `--force` is ever allowed (only with submodules).
    - `todo-only-open.md`: the path of the TODO file and of its archive directory, if they are not
-     `docs/plans/TODO.md` and `docs/plans/done/`.
+     `docs/plans/TODO.md` and `docs/plans/done/`, in the text and in the `paths` list.
 6. **Write the copy in the language of the repository's docs.** A Bulgarian repository gets a Bulgarian copy, and
    the copy of `todo-only-open.md` names the archive section of the TODO file in Bulgarian too. Commands, paths,
    branch names and skill names stay exactly as they are. Keep the date in the title: it says which version of the

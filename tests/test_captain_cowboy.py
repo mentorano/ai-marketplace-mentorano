@@ -514,6 +514,12 @@ class RunEndCowboyTest(CowboyBase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("UNTESTED captain/cow", result.stdout)
 
+    def test_a_cowboy_run_with_away_needs_its_todo_entry_too(self):
+        self.start_cowboy()
+        result = self.check(mode="away, cowboy, tests: night")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("MISSING cowboy captain/cow", result.stdout)
+
     def test_a_merge_without_green_is_a_problem_in_every_run(self):
         self.start_cowboy()
         self.git("checkout", "-q", "dev")

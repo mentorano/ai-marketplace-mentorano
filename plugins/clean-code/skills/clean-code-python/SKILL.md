@@ -1,12 +1,12 @@
 ---
 name: clean-code-python
-description: Use when editing .py files or when Python, FastAPI, SQLAlchemy, Pydantic, or pytest are part of the task. The Python shape of the clean-code rules, with the layer defaults for a FastAPI service and the per-layer smells that no linter catches.
+description: Use when .py files are cleaned with the clean-code skill as the last step of a task (its use cases are done, its tests pass and its review is through), or for their refactor, code review or audit; covers Python, FastAPI, SQLAlchemy, Pydantic, or pytest. Not at the start of a feature or a fix. The Python shape of the clean-code rules, with the layer defaults for a FastAPI service and the per-layer smells that no linter catches.
 ---
 
 # Clean Code — Python
 
-Companion to the `clean-code` skill. That skill owns the process (measure
-before, write, measure after, verify, three review passes, report) and
+Companion to the `clean-code` skill. That skill owns the process (it runs last,
+on working code: measure, clean, measure again, verify, three review passes, report) and
 `architecture.md` with the four architecture phases. This one says what the
 rules look like in Python and which smell lives in which layer of a FastAPI
 service. Rules that ruff or mypy enforce are not repeated here; a rule that

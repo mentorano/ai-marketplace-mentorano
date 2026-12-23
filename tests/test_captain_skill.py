@@ -2659,6 +2659,47 @@ class PaidApiTextTest(unittest.TestCase):
                            self.flat(self.REFERENCE / "consensus.md"))
 
 
+class CowboyAwayTextTest(unittest.TestCase):
+    """Captain 0.40.0 (KB1): cowboy means fast, not "owner at the laptop", so it combines with away."""
+
+    REFERENCE = SKILL_DIR / "reference"
+
+    @staticmethod
+    def flat(path):
+        return " ".join(read_text(path).split())
+
+    def test_no_text_makes_cowboy_a_present_mode(self):
+        for path in (SKILL_DIR / "SKILL.md", *sorted(self.REFERENCE.glob("*.md"))):
+            for old in ("which word to drop", "is present mode", "visual loop, owner present"):
+                self.assertNotIn(old, self.flat(path), path.name)
+
+    def test_cowboy_md_says_how_the_loop_runs_away(self):
+        text = self.flat(self.REFERENCE / "cowboy.md")
+        for needle in ("`cowboy` with `away` is valid: main keeps both words and asks nothing",
+                       "## Cowboy with away (KB10)",
+                       "nothing waits for a reaction",
+                       "when every task of the run is done",
+                       "3amigos"):
+            self.assertIn(needle, text)
+
+    def test_run_md_has_a_mode_line_for_both(self):
+        self.assertIn("`Mode: away, cowboy, tests: merge`", self.flat(self.REFERENCE / "queue.md"))
+
+    def test_the_away_loop_notifies_ends_and_queues(self):
+        self.assertIn("away mode for the end report, and with cowboy for each finished change (KB10)",
+                      self.flat(self.REFERENCE / "queue.md"))
+        text = self.flat(self.REFERENCE / "cowboy.md")
+        for needle in ("The loop ends when every task of the run is done",
+                       "`night` → the TODO entry (KB6)",
+                       "a merge with no grant goes to `queue.md`"):
+            self.assertIn(needle, text)
+        self.assertIn("with away one page for the whole run, built when the loop ends",
+                      self.flat(self.REFERENCE / "review-page.md"))
+
+    def test_a_repeated_data_loss_finding_has_an_away_path(self):
+        self.assertIn("one owner question (away: a 3amigos panel)", self.flat(self.REFERENCE / "triage.md"))
+
+
 class GeminiPanelTextTest(unittest.TestCase):
     """Captain 0.29.0 (GV5): the 3amigos panel has a Gemini voter and is chosen by config."""
 
@@ -2670,10 +2711,10 @@ class GeminiPanelTextTest(unittest.TestCase):
 
     def test_versions_match(self):
         plugin = json.loads(read_text(PLUGIN_DIR / ".claude-plugin" / "plugin.json"))
-        self.assertEqual("0.39.1", plugin["version"])  # bumped when the page triage learned agent rows
+        self.assertEqual("0.40.0", plugin["version"])  # bumped when cowboy and away became valid together
         manifest = json.loads(read_text(ROOT / ".claude-plugin" / "marketplace.json"))
         entry = next(p for p in manifest["plugins"] if p["name"] == "captain")
-        self.assertEqual("0.39.1", entry["version"])
+        self.assertEqual("0.40.0", entry["version"])
 
     def test_consensus_md_follows_the_effective_panel(self):
         text = self.flat(self.CONSENSUS_MD)
